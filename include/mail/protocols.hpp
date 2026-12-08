@@ -62,4 +62,37 @@ private:
     std::string data_;
     bool overflow_ = false;
 };
+
+class POP3Handler : public ProtocolHandler {
+public:
+    enum class State { Authorization, Transaction };
+
+    POP3Handler(ServerContext& ctx, uint64_t sessionId);
+    const char* name() const override { return "POP3"; }
+    std::string greeting() override;
+    Reply handleCommand(const std::string& line) override;
+    std::string fatalReply(const std::string& reason) override;
+    void onDisconnect() override;
+    std::string loggable(const std::string& line) const override;
+
+private:
+    struct Entry {
+        uint64_t id;
+        uint64_t size;
+        bool deleted = false;
+    };
+    Entry* entryFor(const std::string& arg, std::string& error);
+    std::string listMessages(const std::string& arg);
+    std::string retrieveMessage(const std::string& arg);
+    std::string deleteMessage(const std::string& arg);
+    Reply quit();
+
+    ServerContext& ctx_;
+    uint64_t sessionId_;
+    State state_ = State::Authorization;
+    std::string pendingUser_;
+    std::string user_;
+    std::vector<Entry> entries_;
+    int failedLogins_ = 0;
+};
 }
