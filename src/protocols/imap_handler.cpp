@@ -132,7 +132,7 @@ ProtocolHandler::Reply IMAPHandler::handleCommand(const std::string& line) {
     };
 
     if (command == "CAPABILITY")
-        return {"* CAPABILITY IMAP4rev2-SUBSET MOVE\r\n" + tagged("OK", "CAPABILITY completed"), false};
+        return {"* CAPABILITY IMAP4rev2-SUBSET MOVE SEARCH\r\n" + tagged("OK", "CAPABILITY completed"), false};
     if (command == "LOGOUT") return {"* BYE IMAP-like server logging out\r\n" + tagged("OK", "LOGOUT completed"), true};
     if (command == "NOOP") {
         if (state_ != State::Selected) return {tagged("OK", "NOOP completed"), false};
@@ -181,10 +181,11 @@ ProtocolHandler::Reply IMAPHandler::handleCommand(const std::string& line) {
         return {tagged("OK", command + " completed"), false};
     }
 
-    if (command == "FETCH" || command == "STORE" || command == "MOVE") {
+    if (command == "FETCH" || command == "STORE" || command == "MOVE" || command == "SEARCH") {
         if (state_ != State::Selected) return {tagged("BAD", "no folder selected (use SELECT)"), false};
         if (command == "FETCH") return {fetch(tag, args), false};
         if (command == "STORE") return {store(tag, args), false};
+        if (command == "SEARCH") return {search(tag, args), false};
         return {moveMessages(tag, args), false};
     }
     return {tagged("BAD", "unknown command '" + command.substr(0, 20) + "'"), false};
@@ -310,6 +311,42 @@ std::string IMAPHandler::moveMessages(const std::string& tag, const std::vector<
     MAIL_LOG(Info, "IMAP", "session " << sessionId_ << " (" << user_ << "): moved " << seqs.size() << " message(s) "
                                       << selectedFolder_ << " -> " << target);
     return out + tag + " OK MOVE completed\r\n";
+}
+
+std::string IMAPHandler::search(const std::string& tag, const std::vector<std::string>& args) {
+    if (args.empty()) return tag + " BAD syntax: SEARCH ALL|SEEN|UNSEEN|FROM text|SUBJECT text\r\n";
+
+    struct Rule {
+        std::string key;
+        std::string text;
+    };
+    std::vector<Rule> rules;
+    for (size_t i = 0; i < args.size(); ++i) {
+        std::string key = toUpper(args[i]);
+        if (key == "ALL" || key == "SEEN" || key == "UNSEEN") {
+            rules.push_back({key, ""});
+        } else if (key == "FROM" || key == "SUBJECT") {
+            if (i + 1 >= args.size()) return tag + " BAD " + key + " needs a search text\r\n";
+            rules.push_back({key, toLower(args[++i])});
+        } else {
+            return tag + " BAD unsupported search key '" + args[i].substr(0, 20) + "'\r\n";
+        }
+    }
+
+    std::string found;
+    for (size_t seq = 1; seq <= snapshot_.size(); ++seq) {
+        MessageMeta meta;
+        if (!ctx_.mailboxes.getMeta(user_, snapshot_[seq - 1], meta) || meta.folder != selectedFolder_) continue;
+        bool match = true;
+        for (const Rule& r : rules) {
+            if (r.key == "SEEN") match = match && meta.isRead;
+            if (r.key == "UNSEEN") match = match && !meta.isRead;
+            if (r.key == "FROM") match = match && toLower(meta.sender).find(r.text) != std::string::npos;
+            if (r.key == "SUBJECT") match = match && toLower(meta.subject).find(r.text) != std::string::npos;
+        }
+        if (match) found += " " + std::to_string(seq);
+    }
+    return "* SEARCH" + found + "\r\n" + tag + " OK SEARCH completed\r\n";
 }
 
 }

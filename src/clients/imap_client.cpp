@@ -136,6 +136,17 @@ bool ImapClient::fetchBody(size_t seq, std::string& raw) {
     return true;
 }
 
+std::vector<size_t> ImapClient::search(const std::string& criteria) {
+    std::vector<size_t> out;
+    ImapResponse r = command("SEARCH " + criteria);
+    for (const std::string& u : r.untagged) {
+        if (!startsWithNoCase(u, "SEARCH")) continue;
+        for (const std::string& n : split(trim(u.substr(6)), ' '))
+            if (!n.empty()) out.push_back(std::stoul(n));
+    }
+    return out;
+}
+
 ImapResponse ImapClient::logout() {
     ImapResponse r = command("LOGOUT");
     conn_.close();

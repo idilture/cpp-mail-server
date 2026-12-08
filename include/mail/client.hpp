@@ -111,6 +111,7 @@ public:
     ImapResponse select(const std::string& folder, size_t* exists = nullptr);
     std::vector<ImapSummary> summaries(const std::string& set = "1:*");
     bool fetchBody(size_t seq, std::string& raw);
+    std::vector<size_t> search(const std::string& criteria);
     ImapResponse logout();
     void close() { conn_.close(); }
     void setTrace(TraceFn t) { conn_.setTrace(std::move(t)); }

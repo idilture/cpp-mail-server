@@ -112,6 +112,7 @@ private:
     std::string fetch(const std::string& tag, const std::vector<std::string>& args);
     std::string store(const std::string& tag, const std::vector<std::string>& args);
     std::string moveMessages(const std::string& tag, const std::vector<std::string>& args);
+    std::string search(const std::string& tag, const std::vector<std::string>& args);
     std::string markAsRead(size_t seq, bool read, std::string& error);
     void refreshSnapshot();
 

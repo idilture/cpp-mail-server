@@ -439,6 +439,34 @@ TEST(imap_login_list_select_fetch_store_move) {
     CHECK(c.logout().ok());
 }
 
+TEST(imap_search_by_flag_sender_and_subject) {
+    TestServer ts;
+    send(ts, "test@mail.local", {"test1@mail.local"}, "Lunch plans", "see you");
+    send(ts, "test2@mail.local", {"test1@mail.local"}, "Project report", "attached");
+    send(ts, "test@mail.local", {"test1@mail.local"}, "Project meeting", "tomorrow");
+    ImapClient c = imapLogin(ts, "test1", "test1");
+    CHECK_EQ(c.command("SEARCH ALL").status, std::string("BAD"));
+    CHECK(c.select("INBOX").ok());
+
+    CHECK(c.search("ALL") == std::vector<size_t>({1, 2, 3}));
+    CHECK(c.search("FROM test@mail.local") == std::vector<size_t>({1, 3}));
+    CHECK(c.search("SUBJECT \"project\"") == std::vector<size_t>({2, 3}));
+    CHECK(c.search("FROM test@mail.local SUBJECT project") == std::vector<size_t>({3}));
+    CHECK(c.search("FROM test2") == std::vector<size_t>({2}));
+    CHECK(c.search("SUBJECT holiday").empty());
+
+    CHECK(c.command("STORE 2 +FLAGS (\\Seen)").ok());
+    CHECK(c.search("UNSEEN") == std::vector<size_t>({1, 3}));
+    CHECK(c.search("SEEN") == std::vector<size_t>({2}));
+
+    CHECK_EQ(c.command("SEARCH FROM").status, std::string("BAD"));
+    CHECK_EQ(c.command("SEARCH BODY x").status, std::string("BAD"));
+    ImapResponse none = c.command("SEARCH SUBJECT holiday");
+    CHECK(none.ok());
+    CHECK_EQ(none.untagged[0], std::string("SEARCH"));
+    c.logout();
+}
+
 TEST(imap_users_cannot_see_other_mailboxes) {
     TestServer ts;
     send(ts, "test2@mail.local", {"test1@mail.local"}, "Private", "for test1 only");

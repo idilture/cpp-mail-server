@@ -17,6 +17,7 @@ void usage() {
                  "  read:N             FETCH message N (BODY) and show it; sets \\Seen\n"
                  "  seen:N | unseen:N  STORE +FLAGS / -FLAGS (\\Seen)\n"
                  "  move:N:FOLDER      MOVE message N to FOLDER\n"
+                 "  search:KEY[:TEXT]  SEARCH the selected folder, e.g. search:unseen, search:from:test2\n"
                  "  logout\n"
                  "Without actions an interactive menu is shown.\n";
 }
@@ -76,6 +77,16 @@ struct Runner {
             show(client.command("STORE " + arg(1) + (verb == "seen" ? " +FLAGS" : " -FLAGS") + " (\\Seen)"));
         } else if (verb == "move") {
             show(client.command("MOVE " + arg(1) + " " + arg(2)));
+        } else if (verb == "search") {
+            std::string criteria = mail::toUpper(arg(1));
+            if (parts.size() > 2) {
+                std::vector<std::string> rest(parts.begin() + 2, parts.end());
+                criteria += " " + mail::imapQuote(mail::join(rest, ":"));
+            }
+            std::vector<size_t> hits = client.search(criteria);
+            std::cout << hits.size() << " match(es):";
+            for (size_t n : hits) std::cout << " " << n;
+            std::cout << "\n";
         } else if (verb == "logout") {
             show(client.logout());
             finished = true;
@@ -125,7 +136,7 @@ int main(int argc, char** argv) {
             std::cout << "\n=== IMAP menu (" << args.get("--user") << ", folder: "
                       << (runner.selected.empty() ? "-" : runner.selected) << ") ===\n"
                       << " 1) Folders   2) Select folder   3) List messages   4) Read message\n"
-                      << " 5) Mark read   6) Mark unread   7) Move message   8) Logout\n";
+                      << " 5) Mark read   6) Mark unread   7) Move message   8) Logout   9) Search\n";
             std::string c = mail::prompt("Choice: ");
             if (c.empty() && std::cin.eof()) c = "8";
             if (c == "1") runner.run("folders");
@@ -138,6 +149,13 @@ int main(int argc, char** argv) {
                 std::string n = mail::prompt("Message number: ");
                 runner.run("move:" + n + ":" + mail::prompt("Target folder: "));
             } else if (c == "8") runner.run("logout");
+            else if (c == "9") {
+                std::string key = mail::prompt("Search (all/seen/unseen/from/subject): ");
+                std::string text = mail::equalsNoCase(key, "from") || mail::equalsNoCase(key, "subject")
+                                       ? ":" + mail::prompt("Text: ")
+                                       : "";
+                runner.run("search:" + key + text);
+            }
             else std::cout << "Unknown choice\n";
         }
     } catch (const std::exception& ex) {
