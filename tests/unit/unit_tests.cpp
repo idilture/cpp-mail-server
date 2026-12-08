@@ -1,12 +1,14 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <fstream>
 #include <thread>
 
 #include "mail/base64.hpp"
 #include "mail/message.hpp"
 #include "mail/net.hpp"
 #include "mail/spam_filter.hpp"
+#include "mail/storage.hpp"
 #include "mail/strings.hpp"
 #include "test_support.hpp"
 
@@ -180,6 +182,100 @@ TEST(spam_empty_text_scores_zero) {
     CHECK(!r.isSpam);
 }
 
+TEST(meta_serialization_round_trip) {
+    MessageMeta m;
+    m.id = 42;
+    m.deliveryId = "123.4";
+    m.owner = "test1";
+    m.folder = "JUNK";
+    m.sender = "test@mail.local";
+    m.recipients = {"test1@mail.local", "test2@mail.local"};
+    m.subject = "multi\nline subject with 7 spaces\nand MAILMETA/1 inside";
+    m.isRead = true;
+    m.spamScore = 7.25;
+    m.isSpam = true;
+    m.spamRules = "keywords=3.00 (x)";
+    m.size = 999;
+    m.attachments = {{"a.bin", "application/octet-stream", 256}, {"b.txt", "text/plain", 0}};
+    MessageMeta back;
+    std::string error;
+    CHECK(parseMeta(serializeMeta(m), back, error));
+    CHECK_EQ(back.id, m.id);
+    CHECK_EQ(back.subject, m.subject);
+    CHECK_EQ(back.folder, m.folder);
+    CHECK_EQ(back.recipients.size(), static_cast<size_t>(2));
+    CHECK_EQ(back.spamScore, 7.25);
+    CHECK(back.isRead && back.isSpam);
+    CHECK_EQ(back.attachments.size(), static_cast<size_t>(2));
+    CHECK_EQ(back.attachments[0].size, static_cast<uint64_t>(256));
+    CHECK_EQ(back.attachments[1].contentType, std::string("text/plain"));
+}
+
+TEST(meta_rejects_corrupt_records) {
+    MessageMeta m;
+    std::string error;
+    CHECK(!parseMeta("garbage", m, error));
+    CHECK(!parseMeta("MAILMETA/1\nid 5\n12\n", m, error));
+    CHECK(!parseMeta("MAILMETA/1\nid x\n1\n", m, error));
+    CHECK(!parseMeta("MAILMETA/1\nid 1\n7\nowner 3\ntest1\n", m, error));
+    CHECK(!parseMeta("MAILMETA/1\nid 1\n7\nowner 5\n../..\nfolder 5\nINBOX\n", m, error));
+}
+
+TEST(mailbox_manager_persists_and_reloads) {
+    testing::TempDir dir;
+    uint64_t firstId = 0;
+    {
+        MailboxManager mm(dir.path(), {"test", "test1"});
+        std::string error;
+        CHECK(mm.load(error));
+        MessageMeta m;
+        m.owner = "test1";
+        m.folder = "INBOX";
+        m.subject = "hello";
+        m.spamScore = 1.5;
+        m.attachments = {{"x.bin", "application/octet-stream", 3}};
+        CHECK(mm.storeMessage(m, "From: a@b.c\r\n\r\nbody\r\n", error));
+        firstId = m.id;
+        MessageMeta m2 = m;
+        CHECK(mm.storeMessage(m2, "From: a@b.c\r\n\r\nsecond\r\n", error));
+        CHECK(m2.id > m.id);
+        CHECK(mm.setRead("test1", m.id, true, error));
+        CHECK(mm.moveMessage("test1", m2.id, "JUNK", error));
+        CHECK(!mm.moveMessage("test1", m2.id, "JUNK", error));
+        CHECK(!mm.moveMessage("test1", m2.id, "ARCHIVE", error));
+        CHECK(!mm.moveMessage("test1", m2.id, "TRASH", error, "INBOX"));
+        CHECK(!mm.setRead("test", m.id, true, error));
+    }
+
+    std::ofstream(dir.path() / "users" / "test1" / "999.eml") << "uncommitted";
+    std::ofstream(dir.path() / "users" / "test1" / "998.meta") << "MAILMETA/1\nbroken";
+    {
+        MailboxManager mm(dir.path(), {"test", "test1"});
+        std::string error;
+        CHECK(mm.load(error));
+        auto inbox = mm.getMessages("test1", "INBOX");
+        auto junk = mm.getMessages("test1", "JUNK");
+        CHECK_EQ(inbox.size(), static_cast<size_t>(1));
+        CHECK_EQ(junk.size(), static_cast<size_t>(1));
+        CHECK(inbox[0].isRead);
+        CHECK_EQ(inbox[0].spamScore, 1.5);
+        CHECK_EQ(inbox[0].attachments.size(), static_cast<size_t>(1));
+        MessageMeta meta;
+        std::string raw;
+        CHECK(mm.readMessage("test1", firstId, meta, raw, error));
+        CHECK_EQ(raw, std::string("From: a@b.c\r\n\r\nbody\r\n"));
+        MessageMeta m3;
+        m3.owner = "test";
+        CHECK(mm.storeMessage(m3, "From: a@b.c\r\n\r\nx\r\n", error));
+        CHECK(m3.id > junk[0].id);
+        size_t moved = 0;
+        CHECK(mm.commitDeletions("test1", {firstId, junk[0].id}, moved, error));
+        CHECK_EQ(moved, static_cast<size_t>(1));
+        CHECK_EQ(mm.status("test1", "TRASH").total, static_cast<size_t>(1));
+    }
+
+}
+
 TEST(line_reader_handles_split_and_coalesced_input) {
     int sv[2];
     CHECK(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
@@ -230,6 +326,8 @@ TEST(usernames_addresses_and_filenames_are_sanitised) {
     CHECK_EQ(sanitizeFilename("../../etc/passwd"), std::string("passwd"));
     CHECK_EQ(sanitizeFilename("C:\\temp\\report final.pdf"), std::string("report_final.pdf"));
     CHECK_EQ(sanitizeFilename(".."), std::string("attachment.bin"));
+    CHECK(!isValidFolder("../INBOX"));
+    CHECK_EQ(normalizeFolder(" junk "), std::string("JUNK"));
 }
 
 int main(int argc, char** argv) { return testing::runAll(argc, argv); }
