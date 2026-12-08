@@ -5,9 +5,11 @@
 #include <thread>
 
 #include "mail/base64.hpp"
+#include "mail/config.hpp"
 #include "mail/message.hpp"
 #include "mail/net.hpp"
 #include "mail/protocols.hpp"
+#include "mail/sha256.hpp"
 #include "mail/spam_filter.hpp"
 #include "mail/storage.hpp"
 #include "mail/strings.hpp"
@@ -275,6 +277,38 @@ TEST(mailbox_manager_persists_and_reloads) {
         CHECK_EQ(mm.status("test1", "TRASH").total, static_cast<size_t>(1));
     }
 
+}
+
+TEST(sha256_known_vectors) {
+    CHECK_EQ(sha256Hex(""), std::string("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
+    CHECK_EQ(sha256Hex("abc"), std::string("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+    CHECK_EQ(sha256Hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+             std::string("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"));
+    CHECK_EQ(sha256Hex(std::string(1000000, 'a')),
+             std::string("cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"));
+}
+
+TEST(account_store_checks_hashed_and_plain_passwords) {
+    testing::TempDir dir;
+    std::string line = makeAccountLine("Test", "secret42");
+    CHECK_CONTAINS(line, "test:sha256:");
+    CHECK(line.find("secret42") == std::string::npos);
+    std::ofstream(dir.path() / "accounts.conf") << "# test\n" << line << "\ntest1:test1\n";
+
+    AccountStore store;
+    std::string error;
+    CHECK(store.load((dir.path() / "accounts.conf").string(), error));
+    CHECK(store.authenticate("test", "secret42"));
+    CHECK(store.authenticate("TEST", "secret42"));
+    CHECK(!store.authenticate("test", "wrongpass"));
+    CHECK(store.authenticate("test1", "test1"));
+    CHECK(!store.authenticate("test2", "test1"));
+    CHECK_EQ(store.plainTextCount(), static_cast<size_t>(1));
+
+    std::ofstream(dir.path() / "bad.conf") << "test:sha256:salt:tooshort\n";
+    AccountStore bad;
+    CHECK(!bad.load((dir.path() / "bad.conf").string(), error));
+    CHECK_CONTAINS(error, "sha256");
 }
 
 TEST(line_reader_handles_split_and_coalesced_input) {

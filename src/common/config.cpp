@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdexcept>
 
+#include "mail/sha256.hpp"
 #include "mail/strings.hpp"
 
 namespace mail {
@@ -109,12 +110,22 @@ bool AccountStore::load(const std::string& path, std::string& error) {
         if (t.empty() || t[0] == '#') continue;
         size_t colon = t.find(':');
         std::string user = colon == std::string::npos ? "" : toLower(trim(t.substr(0, colon)));
-        std::string pass = colon == std::string::npos ? "" : trim(t.substr(colon + 1));
-        if (!isValidUsername(user) || pass.empty()) {
+        std::string secret = colon == std::string::npos ? "" : trim(t.substr(colon + 1));
+        if (!isValidUsername(user) || secret.empty()) {
             error = path + ":" + std::to_string(lineNo) + ": expected 'username:password' with a valid username";
             return false;
         }
-        accounts_[user] = pass;
+        if (startsWithNoCase(secret, "sha256:")) {
+            std::vector<std::string> parts = split(secret, ':');
+            if (parts.size() != 3 || parts[1].empty() || parts[2].size() != 64) {
+                error = path + ":" + std::to_string(lineNo) + ": expected 'username:sha256:salt:hash'";
+                return false;
+            }
+            accounts_[user] = Secret{parts[1], toLower(parts[2])};
+        } else {
+            add(user, secret);
+            ++plainText_;
+        }
     }
     if (accounts_.empty()) {
         error = "accounts file '" + path + "' defines no accounts";
@@ -123,9 +134,20 @@ bool AccountStore::load(const std::string& path, std::string& error) {
     return true;
 }
 
+void AccountStore::add(const std::string& user, const std::string& password) {
+    std::string salt = randomSalt();
+    accounts_[user] = Secret{salt, hashPassword(salt, password)};
+}
+
 bool AccountStore::authenticate(const std::string& user, const std::string& password) const {
     auto it = accounts_.find(toLower(user));
-    return it != accounts_.end() && it->second == password;
+    if (it == accounts_.end()) return false;
+    return sameText(hashPassword(it->second.salt, password), it->second.hash);
+}
+
+std::string makeAccountLine(const std::string& user, const std::string& password) {
+    std::string salt = randomSalt();
+    return toLower(user) + ":sha256:" + salt + ":" + hashPassword(salt, password);
 }
 
 std::vector<std::string> AccountStore::users() const {

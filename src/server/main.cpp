@@ -17,12 +17,18 @@ void usage() {
     std::cout << "Usage: mail_server [--config FILE] [--data-dir DIR] [--bind ADDRESS]\n"
                  "                   [--smtp-port N] [--pop3-port N] [--imap-port N]\n"
                  "                   [--log-level debug|info|warn|error] [--log-file FILE]\n"
+                 "       mail_server --hash-password USER PASSWORD\n"
                  "Defaults: config/server.conf, bind 127.0.0.1, ports 2525/2110/2143.\n";
 }
 
 }
 
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string(argv[1]) == "--hash-password") {
+        std::cout << mail::makeAccountLine(argv[2], argv[3]) << "\n";
+        return 0;
+    }
+
     std::string configPath = "config/server.conf";
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]) == "--config" && i + 1 < argc) configPath = argv[i + 1];

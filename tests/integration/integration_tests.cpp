@@ -19,7 +19,9 @@ const char* kHost = "127.0.0.1";
 class TestServer {
 public:
     explicit TestServer(size_t maxMessageBytes = 8 * 1024 * 1024, size_t maxConnections = 64) {
-        std::ofstream(dir_.path() / "accounts.conf") << "test:test\ntest1:test1\ntest2:test2\n";
+        std::ofstream(dir_.path() / "accounts.conf") << makeAccountLine("test", "test") << "\n"
+                                                     << makeAccountLine("test1", "test1") << "\n"
+                                                     << makeAccountLine("test2", "test2") << "\n";
         config_.bindAddress = kHost;
         config_.smtpPort = config_.pop3Port = config_.imapPort = 0;
         config_.dataDir = (dir_.path() / "data").string();

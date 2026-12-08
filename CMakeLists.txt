@@ -23,6 +23,7 @@ add_library(mailcore STATIC
   src/common/logger.cpp
   src/common/config.cpp
   src/common/spam_filter.cpp
+  src/common/sha256.cpp
   src/storage/mailbox_storage.cpp
   src/storage/mailbox_manager.cpp
   src/protocols/smtp_handler.cpp

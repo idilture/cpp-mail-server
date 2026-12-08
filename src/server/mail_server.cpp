@@ -29,6 +29,10 @@ bool MailServer::start(std::string& error) {
     }
     ignoreSigpipe();
     if (!accounts_.load(config_.accountsFile, error)) return false;
+    if (accounts_.plainTextCount() > 0)
+        MAIL_LOG(Warn, "SERVER", accounts_.plainTextCount()
+                                     << " account(s) use a plain-text password; create hashed lines with "
+                                        "'mail_server --hash-password USER PASSWORD'");
 
     spamFilter_ = std::make_unique<SpamFilter>(config_.spam);
     mailboxes_ = std::make_unique<MailboxManager>(config_.dataDir, accounts_.users());

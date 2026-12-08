@@ -33,13 +33,21 @@ bool parseKeyValueFile(const std::string& path, std::map<std::string, std::strin
 class AccountStore {
 public:
     bool load(const std::string& path, std::string& error);
-    void add(const std::string& user, const std::string& password) { accounts_[user] = password; }
+    void add(const std::string& user, const std::string& password);
     bool exists(const std::string& user) const { return accounts_.count(user) > 0; }
     bool authenticate(const std::string& user, const std::string& password) const;
     std::vector<std::string> users() const;
+    size_t plainTextCount() const { return plainText_; }
 
 private:
-    std::map<std::string, std::string> accounts_;
+    struct Secret {
+        std::string salt;
+        std::string hash;
+    };
+    std::map<std::string, Secret> accounts_;
+    size_t plainText_ = 0;
 };
+
+std::string makeAccountLine(const std::string& user, const std::string& password);
 
 }
