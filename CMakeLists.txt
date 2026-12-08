@@ -20,6 +20,7 @@ add_library(mailcore STATIC
   src/common/base64.cpp
   src/common/message.cpp
   src/common/net.cpp
+  src/common/spam_filter.cpp
 )
 target_include_directories(mailcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(mailcore PUBLIC Threads::Threads)

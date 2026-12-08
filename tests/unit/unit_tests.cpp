@@ -6,6 +6,7 @@
 #include "mail/base64.hpp"
 #include "mail/message.hpp"
 #include "mail/net.hpp"
+#include "mail/spam_filter.hpp"
 #include "mail/strings.hpp"
 #include "test_support.hpp"
 
@@ -135,6 +136,48 @@ TEST(header_parameters) {
 TEST(dot_stuffing) {
     CHECK_EQ(dotStuff(".a\r\nb\r\n..c\r\n."), std::string("..a\r\nb\r\n...c\r\n..\r\n"));
     CHECK_EQ(dotStuff("no newline"), std::string("no newline\r\n"));
+}
+
+TEST(spam_threshold_below_equal_above) {
+    SpamConfig c;
+    c.keywords = {"free", "prize"};
+    c.keywordWeight = 1.0;
+    c.linkWeight = 0;
+    c.uppercaseWeight = 0;
+    c.punctuationWeight = 0;
+    c.threshold = 2.0;
+    SpamFilter f(c);
+    CHECK_EQ(f.calculateScore("free", ""), 1.0);
+    CHECK(!f.isSpam("free", ""));
+    CHECK_EQ(f.calculateScore("free prize", ""), 2.0);
+    CHECK(f.isSpam("free prize", ""));
+    CHECK(f.isSpam("free prize", "free"));
+}
+
+TEST(spam_keyword_word_boundaries) {
+    SpamFilter f;
+    CHECK_EQ(f.analyze("Freedom of speech", "").rules[0].points, 0.0);
+    CHECK(f.analyze("FREE, free! Free.", "").rules[0].points > 0);
+    CHECK_CONTAINS(f.analyze("", "please click   here").summary(), "click here x1");
+}
+
+TEST(spam_links_uppercase_punctuation) {
+    SpamFilter f;
+    SpamResult r = f.analyze("", "see http://a.test and https://b.test or www.c.test");
+    CHECK_EQ(r.rules[1].points, 3.0);
+    SpamResult upper = f.analyze("THIS IS AN AMAZING OPPORTUNITY FOR YOU", "");
+    CHECK(upper.rules[2].points > 3.9);
+    SpamResult shortUpper = f.analyze("OK TEST1", "");
+    CHECK_EQ(shortUpper.rules[2].points, 0.0);
+    SpamResult punct = f.analyze("Really?? Yes!!!", "");
+    CHECK_EQ(punct.rules[3].points, 0.5 * 4);
+}
+
+TEST(spam_empty_text_scores_zero) {
+    SpamFilter f;
+    SpamResult r = f.analyze("", "");
+    CHECK_EQ(r.score, 0.0);
+    CHECK(!r.isSpam);
 }
 
 TEST(line_reader_handles_split_and_coalesced_input) {
