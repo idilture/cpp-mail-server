@@ -1,0 +1,16 @@
+# Build outputs
+build/
+build-*/
+# Generated mail data and logs (fixtures in tests/ stay tracked)
+data/
+data-bench/
+logs/
+*.log
+!results/*.log
+*.tmp*
+demo-saved/
+# LaTeX intermediates
+report/*.aux
+report/*.out
+report/*.toc
+.DS_Store

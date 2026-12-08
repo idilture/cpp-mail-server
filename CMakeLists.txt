@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.16)
+project(MultiClientMailSystem VERSION 1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+find_package(Threads REQUIRED)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
+add_library(mailcore STATIC
+  src/common/strings.cpp
+)
+target_include_directories(mailcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(mailcore PUBLIC Threads::Threads)
+
+enable_testing()
+
+add_executable(unit_tests tests/unit/unit_tests.cpp)
+target_include_directories(unit_tests PRIVATE tests)
+target_link_libraries(unit_tests PRIVATE mailcore)
+
+add_test(NAME unit_tests COMMAND unit_tests)
