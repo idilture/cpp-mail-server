@@ -7,6 +7,7 @@
 #include "mail/base64.hpp"
 #include "mail/message.hpp"
 #include "mail/net.hpp"
+#include "mail/protocols.hpp"
 #include "mail/spam_filter.hpp"
 #include "mail/storage.hpp"
 #include "mail/strings.hpp"
@@ -312,6 +313,31 @@ TEST(line_reader_bounds_line_length) {
     std::string line;
     CHECK(reader.readLine(line) == ReadStatus::TooLong);
     writer.join();
+}
+
+TEST(imap_sequence_sets) {
+    std::vector<size_t> out;
+    CHECK(parseSequenceSet("2", 5, out) && out == std::vector<size_t>({2}));
+    CHECK(parseSequenceSet("2:4", 5, out) && out == std::vector<size_t>({2, 3, 4}));
+    CHECK(parseSequenceSet("4:2", 5, out) && out == std::vector<size_t>({2, 3, 4}));
+    CHECK(parseSequenceSet("3:*", 5, out) && out == std::vector<size_t>({3, 4, 5}));
+    CHECK(parseSequenceSet("1,5,2:3,*", 5, out) && out == std::vector<size_t>({1, 2, 3, 5}));
+    CHECK(!parseSequenceSet("0", 5, out));
+    CHECK(!parseSequenceSet("6", 5, out));
+    CHECK(!parseSequenceSet("1", 0, out));
+    CHECK(!parseSequenceSet("a:b", 5, out));
+}
+
+TEST(imap_tokenizer) {
+    std::vector<std::string> t;
+    std::string error;
+    CHECK(tokenizeImap("A1 LOGIN \"test1\" \"pa ss\\\"w\"", t, error));
+    CHECK_EQ(t.size(), static_cast<size_t>(4));
+    CHECK_EQ(t[3], std::string("pa ss\"w"));
+    CHECK(tokenizeImap("A2 STORE 1:3 +FLAGS (\\Seen)", t, error));
+    CHECK_EQ(t[4], std::string("(\\Seen)"));
+    CHECK(!tokenizeImap("A3 LOGIN \"unterminated", t, error));
+    CHECK(!tokenizeImap("A4 STORE 1 +FLAGS (\\Seen", t, error));
 }
 
 TEST(usernames_addresses_and_filenames_are_sanitised) {

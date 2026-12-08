@@ -95,4 +95,36 @@ private:
     std::vector<Entry> entries_;
     int failedLogins_ = 0;
 };
+
+class IMAPHandler : public ProtocolHandler {
+public:
+    enum class State { NotAuthenticated, Authenticated, Selected };
+
+    IMAPHandler(ServerContext& ctx, uint64_t sessionId);
+    const char* name() const override { return "IMAP"; }
+    std::string greeting() override;
+    Reply handleCommand(const std::string& line) override;
+    std::string fatalReply(const std::string& reason) override;
+    std::string loggable(const std::string& line) const override;
+
+private:
+    std::string selectFolder(const std::string& tag, const std::string& folder);
+    std::string fetch(const std::string& tag, const std::vector<std::string>& args);
+    std::string store(const std::string& tag, const std::vector<std::string>& args);
+    std::string moveMessages(const std::string& tag, const std::vector<std::string>& args);
+    std::string markAsRead(size_t seq, bool read, std::string& error);
+    void refreshSnapshot();
+
+    ServerContext& ctx_;
+    uint64_t sessionId_;
+    State state_ = State::NotAuthenticated;
+    std::string user_;
+    std::string selectedFolder_;
+    std::vector<uint64_t> snapshot_;
+};
+
+bool tokenizeImap(const std::string& text, std::vector<std::string>& tokens, std::string& error);
+
+bool parseSequenceSet(const std::string& spec, size_t count, std::vector<size_t>& out);
+std::string quoteImap(const std::string& text);
 }
