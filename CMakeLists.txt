@@ -28,9 +28,14 @@ add_library(mailcore STATIC
   src/protocols/smtp_handler.cpp
   src/protocols/pop3_handler.cpp
   src/protocols/imap_handler.cpp
+  src/server/client_session.cpp
+  src/server/mail_server.cpp
 )
 target_include_directories(mailcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(mailcore PUBLIC Threads::Threads)
+
+add_executable(mail_server src/server/main.cpp)
+target_link_libraries(mail_server PRIVATE mailcore)
 
 enable_testing()
 
