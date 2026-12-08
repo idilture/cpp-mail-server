@@ -66,6 +66,9 @@ add_executable(integration_tests tests/integration/integration_tests.cpp)
 target_include_directories(integration_tests PRIVATE tests)
 target_link_libraries(integration_tests PRIVATE mailcore)
 
+add_executable(docker_integration_test tests/integration/docker_integration_test.cpp)
+target_link_libraries(docker_integration_test PRIVATE mailcore)
+
 add_test(NAME unit_tests COMMAND unit_tests)
 add_test(NAME integration_tests COMMAND integration_tests)
 add_test(NAME spam_evaluation

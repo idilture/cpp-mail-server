@@ -1,0 +1,26 @@
+# Docker-based integration test: a server container and a separate tester
+# container on a private bridge network. Mail data lives in a NAMED VOLUME so
+# it survives when the server container is destroyed and re-created.
+name: mailsys
+services:
+  mailserver:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: mailsys:latest
+    command: ["mail_server", "--config", "/app/config/docker.conf"]
+    volumes:
+      - maildata:/data
+    networks: [mailnet]
+    mem_limit: 256m
+  tester:
+    image: mailsys:latest
+    depends_on: [mailserver]
+    entrypoint: ["docker_integration_test", "--host", "mailserver"]
+    networks: [mailnet]
+    mem_limit: 128m
+    profiles: [test]
+volumes:
+  maildata:
+networks:
+  mailnet:
