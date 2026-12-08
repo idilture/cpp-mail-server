@@ -1,0 +1,22 @@
+Dataset: tests/fixtures/spam/tuning.txt (12 messages), threshold 5.00
+
+t01   ham  score   0.00 -> INBOX TN  
+t02   ham  score   1.50 -> INBOX TN  
+t03   ham  score   1.00 -> INBOX TN  
+t04   ham  score   1.00 -> INBOX TN  
+t05   ham  score   0.00 -> INBOX TN  
+t06   ham  score   0.00 -> INBOX TN  
+t07   spam score  11.00 -> JUNK  TP  
+t08   spam score   8.00 -> JUNK  TP  
+t09   spam score   6.50 -> JUNK  TP  
+t10   spam score   8.50 -> JUNK  TP  
+t11   spam score   9.00 -> JUNK  TP  
+t12   spam score  10.00 -> JUNK  TP  
+
+Confusion matrix (positive = spam)
+  TP 6   FP 0
+  FN 0   TN 6
+Precision = TP/(TP+FP) = 1.000
+Recall    = TP/(TP+FN) = 1.000
+Accuracy  = 1.000
+False positives: 0, false negatives: 0

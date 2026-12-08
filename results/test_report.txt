@@ -1,0 +1,195 @@
+UpdateCTestConfiguration  from :/Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build/DartConfiguration.tcl
+Test project /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: unit_tests
+
+1: Test command: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build/unit_tests
+1: Working Directory: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build
+1: Test timeout computed to be: 10000000
+1: [ RUN      ] base64_rfc4648_vectors
+1: [       OK ] base64_rfc4648_vectors (0 ms)
+1: [ RUN      ] base64_round_trip_binary_all_lengths
+1: [       OK ] base64_round_trip_binary_all_lengths (5 ms)
+1: [ RUN      ] base64_rejects_invalid_input
+1: [       OK ] base64_rejects_invalid_input (0 ms)
+1: [ RUN      ] base64_expansion_is_about_one_third
+1: [       OK ] base64_expansion_is_about_one_third (3 ms)
+1: [ RUN      ] mime_round_trip_with_binary_and_empty_attachments
+1: [       OK ] mime_round_trip_with_binary_and_empty_attachments (1 ms)
+1: [ RUN      ] mime_plain_message_and_folded_header
+1: [       OK ] mime_plain_message_and_folded_header (0 ms)
+1: [ RUN      ] mime_validation_errors
+1: [       OK ] mime_validation_errors (0 ms)
+1: [ RUN      ] header_parameters
+1: [       OK ] header_parameters (0 ms)
+1: [ RUN      ] dot_stuffing
+1: [       OK ] dot_stuffing (0 ms)
+1: [ RUN      ] spam_threshold_below_equal_above
+1: [       OK ] spam_threshold_below_equal_above (0 ms)
+1: [ RUN      ] spam_keyword_word_boundaries
+1: [       OK ] spam_keyword_word_boundaries (0 ms)
+1: [ RUN      ] spam_links_uppercase_punctuation
+1: [       OK ] spam_links_uppercase_punctuation (0 ms)
+1: [ RUN      ] spam_empty_text_scores_zero
+1: [       OK ] spam_empty_text_scores_zero (0 ms)
+1: [ RUN      ] meta_serialization_round_trip
+1: [       OK ] meta_serialization_round_trip (0 ms)
+1: [ RUN      ] meta_rejects_corrupt_records
+1: [       OK ] meta_rejects_corrupt_records (0 ms)
+1: [ RUN      ] mailbox_manager_persists_and_reloads
+1: 2026-12-08 14:26:23.177 [INFO ] [STORAGE] loaded 0 message(s) for 2 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-75360-1-45077
+1: 2026-12-08 14:26:23.179 [WARN ] [STORAGE] test1: ignoring uncommitted message 999.eml
+1: 2026-12-08 14:26:23.179 [WARN ] [STORAGE] test1: skipping corrupt record 998.meta (corrupt field header at byte 11)
+1: 2026-12-08 14:26:23.179 [INFO ] [STORAGE] loaded 2 message(s) for 2 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-75360-1-45077
+1: [       OK ] mailbox_manager_persists_and_reloads (4 ms)
+1: [ RUN      ] sha256_known_vectors
+1: [       OK ] sha256_known_vectors (15 ms)
+1: [ RUN      ] account_store_checks_hashed_and_plain_passwords
+1: [       OK ] account_store_checks_hashed_and_plain_passwords (0 ms)
+1: [ RUN      ] message_ids_are_reserved_in_blocks
+1: 2026-12-08 14:26:23.197 [INFO ] [STORAGE] loaded 0 message(s) for 1 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-75360-3-93445
+1: 2026-12-08 14:26:23.199 [INFO ] [STORAGE] loaded 3 message(s) for 1 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-75360-3-93445
+1: [       OK ] message_ids_are_reserved_in_blocks (2 ms)
+1: [ RUN      ] line_reader_handles_split_and_coalesced_input
+1: [       OK ] line_reader_handles_split_and_coalesced_input (30 ms)
+1: [ RUN      ] line_reader_bounds_line_length
+1: [       OK ] line_reader_bounds_line_length (0 ms)
+1: [ RUN      ] imap_sequence_sets
+1: [       OK ] imap_sequence_sets (0 ms)
+1: [ RUN      ] imap_tokenizer
+1: [       OK ] imap_tokenizer (0 ms)
+1: [ RUN      ] usernames_addresses_and_filenames_are_sanitised
+1: [       OK ] usernames_addresses_and_filenames_are_sanitised (0 ms)
+1: 
+1: 24 passed, 0 failed
+1/3 Test #1: unit_tests .......................   Passed    0.33 sec
+test 2
+    Start 2: integration_tests
+
+2: Test command: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build/integration_tests
+2: Working Directory: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build
+2: Test timeout computed to be: 300
+2: [ RUN      ] smtp_valid_delivery_creates_inbox_and_sent_copies
+2: [       OK ] smtp_valid_delivery_creates_inbox_and_sent_copies (206 ms)
+2: [ RUN      ] smtp_external_sender_gets_no_sent_copy
+2: [       OK ] smtp_external_sender_gets_no_sent_copy (204 ms)
+2: [ RUN      ] smtp_invalid_command_sequences_and_syntax
+2: [       OK ] smtp_invalid_command_sequences_and_syntax (207 ms)
+2: [ RUN      ] smtp_validation_rejects_malformed_messages
+2: 2026-12-08 14:26:24.095 [WARN ] [SMTP] session 1: validation failed: malformed header line: 'just text without headers'
+2: 2026-12-08 14:26:24.095 [WARN ] [SMTP] session 1: validation failed: invalid Base64 data in part 'x'
+2: [       OK ] smtp_validation_rejects_malformed_messages (203 ms)
+2: [ RUN      ] smtp_oversize_message_rejected_and_session_recovers
+2: 2026-12-08 14:26:24.300 [WARN ] [SMTP] session 1: rejected oversize message
+2: [       OK ] smtp_oversize_message_rejected_and_session_recovers (203 ms)
+2: [ RUN      ] tcp_framing_split_coalesced_and_dot_stuffing
+2: [       OK ] tcp_framing_split_coalesced_and_dot_stuffing (204 ms)
+2: [ RUN      ] overlong_line_closes_connection
+2: 2026-12-08 14:26:24.708 [WARN ] [SMTP] session 1: line too long, closing
+2: [       OK ] overlong_line_closes_connection (403 ms)
+2: [ RUN      ] client_disconnect_during_data_stores_nothing
+2: [       OK ] client_disconnect_during_data_stores_nothing (204 ms)
+2: [ RUN      ] pop3_authentication
+2: 2026-12-08 14:26:25.316 [WARN ] [POP3] session 1: failed login for 'test1'
+2: 2026-12-08 14:26:25.317 [WARN ] [POP3] session 1: failed login for '../etc'
+2: [       OK ] pop3_authentication (203 ms)
+2: [ RUN      ] pop3_list_and_retrieve_marks_read
+2: [       OK ] pop3_list_and_retrieve_marks_read (207 ms)
+2: [ RUN      ] pop3_dele_then_quit_moves_to_trash_visible_via_imap
+2: [       OK ] pop3_dele_then_quit_moves_to_trash_visible_via_imap (212 ms)
+2: [ RUN      ] pop3_dele_then_rset_or_disconnect_keeps_messages
+2: [       OK ] pop3_dele_then_rset_or_disconnect_keeps_messages (214 ms)
+2: [ RUN      ] pop3_server_shutdown_before_quit_discards_marks
+2: [       OK ] pop3_server_shutdown_before_quit_discards_marks (407 ms)
+2: [ RUN      ] pop3_retr_after_imap_move_reports_error
+2: [       OK ] pop3_retr_after_imap_move_reports_error (207 ms)
+2: [ RUN      ] imap_login_list_select_fetch_store_move
+2: 2026-12-08 14:26:26.774 [WARN ] [IMAP] session 3: failed login for 'test1'
+2: [       OK ] imap_login_list_select_fetch_store_move (211 ms)
+2: [ RUN      ] imap_search_by_flag_sender_and_subject
+2: [       OK ] imap_search_by_flag_sender_and_subject (214 ms)
+2: [ RUN      ] imap_users_cannot_see_other_mailboxes
+2: [       OK ] imap_users_cannot_see_other_mailboxes (206 ms)
+2: [ RUN      ] spam_like_message_is_routed_to_junk
+2: [       OK ] spam_like_message_is_routed_to_junk (204 ms)
+2: [ RUN      ] attachment_integrity_end_to_end
+2: [       OK ] attachment_integrity_end_to_end (229 ms)
+2: [ RUN      ] persistence_after_restart
+2: [       OK ] persistence_after_restart (419 ms)
+2: [ RUN      ] concurrent_clients_same_mailbox
+2: [       OK ] concurrent_clients_same_mailbox (238 ms)
+2: [ RUN      ] concurrent_conflicting_move_delete_read
+2: [       OK ] concurrent_conflicting_move_delete_read (483 ms)
+2: [ RUN      ] connection_limit_rejects_extra_clients
+2: 2026-12-08 14:26:28.977 [WARN ] [IMAP] rejected 127.0.0.1:64423: connection limit reached
+2: [       OK ] connection_limit_rejects_extra_clients (204 ms)
+2: 
+2: 23 passed, 0 failed
+2/3 Test #2: integration_tests ................   Passed    5.95 sec
+test 3
+    Start 3: spam_evaluation
+
+3: Test command: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build/spam_eval "--config" "/Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/config/server.conf" "--dataset" "/Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/tests/fixtures/spam/evaluation.txt"
+3: Working Directory: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build
+3: Test timeout computed to be: 10000000
+3: Dataset: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/tests/fixtures/spam/evaluation.txt (40 messages), threshold 5.00
+3: 
+3: h01   ham  score   0.00 -> INBOX TN  
+3: h02   ham  score   0.00 -> INBOX TN  
+3: h03   ham  score   0.00 -> INBOX TN  
+3: h04   ham  score   0.00 -> INBOX TN  
+3: h05   ham  score   0.00 -> INBOX TN  
+3: h06   ham  score   0.00 -> INBOX TN  
+3: h07   ham  score   4.50 -> INBOX TN  
+3: h08   ham  score   3.00 -> INBOX TN  
+3: h09   ham  score   7.00 -> JUNK  FP  <-- error
+3: h10   ham  score   0.00 -> INBOX TN  
+3: h11   ham  score   0.00 -> INBOX TN  
+3: h12   ham  score   0.00 -> INBOX TN  
+3: h13   ham  score   1.75 -> INBOX TN  
+3: h14   ham  score   0.00 -> INBOX TN  
+3: h15   ham  score   4.00 -> INBOX TN  
+3: h16   ham  score   0.00 -> INBOX TN  
+3: h17   ham  score   0.00 -> INBOX TN  
+3: h18   ham  score   0.00 -> INBOX TN  
+3: h19   ham  score   3.00 -> INBOX TN  
+3: h20   ham  score   0.00 -> INBOX TN  
+3: s01   spam score   9.50 -> JUNK  TP  
+3: s02   spam score   7.00 -> JUNK  TP  
+3: s03   spam score   6.00 -> JUNK  TP  
+3: s04   spam score   4.00 -> INBOX FN  <-- error
+3: s05   spam score   7.50 -> JUNK  TP  
+3: s06   spam score   8.50 -> JUNK  TP  
+3: s07   spam score  10.00 -> JUNK  TP  
+3: s08   spam score   9.00 -> JUNK  TP  
+3: s09   spam score   2.00 -> INBOX FN  <-- error
+3: s10   spam score  16.00 -> JUNK  TP  
+3: s11   spam score   5.50 -> JUNK  TP  
+3: s12   spam score   3.50 -> INBOX FN  <-- error
+3: s13   spam score   8.50 -> JUNK  TP  
+3: s14   spam score   0.00 -> INBOX FN  <-- error
+3: s15   spam score   0.00 -> INBOX FN  <-- error
+3: s16   spam score   0.00 -> INBOX FN  <-- error
+3: s17   spam score   1.50 -> INBOX FN  <-- error
+3: s18   spam score   5.50 -> JUNK  TP  
+3: s19   spam score   7.00 -> JUNK  TP  
+3: s20   spam score   7.50 -> JUNK  TP  
+3: 
+3: Confusion matrix (positive = spam)
+3:   TP 13   FP 1
+3:   FN 7   TN 19
+3: Precision = TP/(TP+FP) = 0.929
+3: Recall    = TP/(TP+FN) = 0.650
+3: Accuracy  = 0.800
+3: False positives: 1, false negatives: 7
+3/3 Test #3: spam_evaluation ..................   Passed    0.02 sec
+
+100% tests passed out of 3
+
+Total Test time (real) =   6.31 sec

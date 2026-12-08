@@ -1,0 +1,8 @@
+date: 2026-12-05T22:25:40Z
+machine: Apple M3, 8 GB RAM
+os: macOS 27.2.1 arm64
+compiler: Apple clang version 21.0.0 (clang-2100.4.1.1)
+build: Release (-O3), native (no Docker), loopback 127.0.0.1, server log level warn
+data dir: temporary directory outside the project (not synced)
+load average before run: { 11.60 10.12 6.05 }
+options: --reps 10 --warmup 1

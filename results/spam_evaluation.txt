@@ -1,0 +1,50 @@
+Dataset: tests/fixtures/spam/evaluation.txt (40 messages), threshold 5.00
+
+h01   ham  score   0.00 -> INBOX TN  
+h02   ham  score   0.00 -> INBOX TN  
+h03   ham  score   0.00 -> INBOX TN  
+h04   ham  score   0.00 -> INBOX TN  
+h05   ham  score   0.00 -> INBOX TN  
+h06   ham  score   0.00 -> INBOX TN  
+h07   ham  score   4.50 -> INBOX TN  
+h08   ham  score   3.00 -> INBOX TN  
+h09   ham  score   7.00 -> JUNK  FP  <-- error
+h10   ham  score   0.00 -> INBOX TN  
+h11   ham  score   0.00 -> INBOX TN  
+h12   ham  score   0.00 -> INBOX TN  
+h13   ham  score   1.75 -> INBOX TN  
+h14   ham  score   0.00 -> INBOX TN  
+h15   ham  score   4.00 -> INBOX TN  
+h16   ham  score   0.00 -> INBOX TN  
+h17   ham  score   0.00 -> INBOX TN  
+h18   ham  score   0.00 -> INBOX TN  
+h19   ham  score   3.00 -> INBOX TN  
+h20   ham  score   0.00 -> INBOX TN  
+s01   spam score   9.50 -> JUNK  TP  
+s02   spam score   7.00 -> JUNK  TP  
+s03   spam score   6.00 -> JUNK  TP  
+s04   spam score   4.00 -> INBOX FN  <-- error
+s05   spam score   7.50 -> JUNK  TP  
+s06   spam score   8.50 -> JUNK  TP  
+s07   spam score  10.00 -> JUNK  TP  
+s08   spam score   9.00 -> JUNK  TP  
+s09   spam score   2.00 -> INBOX FN  <-- error
+s10   spam score  16.00 -> JUNK  TP  
+s11   spam score   5.50 -> JUNK  TP  
+s12   spam score   3.50 -> INBOX FN  <-- error
+s13   spam score   8.50 -> JUNK  TP  
+s14   spam score   0.00 -> INBOX FN  <-- error
+s15   spam score   0.00 -> INBOX FN  <-- error
+s16   spam score   0.00 -> INBOX FN  <-- error
+s17   spam score   1.50 -> INBOX FN  <-- error
+s18   spam score   5.50 -> JUNK  TP  
+s19   spam score   7.00 -> JUNK  TP  
+s20   spam score   7.50 -> JUNK  TP  
+
+Confusion matrix (positive = spam)
+  TP 13   FP 1
+  FN 7   TN 19
+Precision = TP/(TP+FP) = 0.929
+Recall    = TP/(TP+FN) = 0.650
+Accuracy  = 0.800
+False positives: 1, false negatives: 7
