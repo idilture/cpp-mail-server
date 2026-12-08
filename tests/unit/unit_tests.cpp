@@ -1,4 +1,5 @@
 #include "mail/base64.hpp"
+#include "mail/message.hpp"
 #include "mail/strings.hpp"
 #include "test_support.hpp"
 
@@ -62,6 +63,72 @@ TEST(base64_expansion_is_about_one_third) {
     std::string data(300000, 'x');
     double ratio = static_cast<double>(encodeBase64(data).size()) / data.size();
     CHECK(ratio > 1.33 && ratio < 1.34);
+}
+
+TEST(mime_round_trip_with_binary_and_empty_attachments) {
+    OutgoingMessage m;
+    m.from = "test@mail.local";
+    m.to = {"test1@mail.local", "test2@mail.local"};
+    m.subject = "Report";
+    m.body = "Line one\nLine two\n.starts with a dot\n--looks like a boundary";
+    m.attachments.push_back({"data.bin", "application/octet-stream", allBytes()});
+    m.attachments.push_back({"empty.txt", "text/plain", ""});
+    m.attachments.push_back({"one.bin", "application/octet-stream", std::string(1, '\0')});
+    m.attachments.push_back({"two.bin", "application/octet-stream", "ab"});
+    std::string raw = composeMessage(m);
+
+    ParsedMessage p;
+    std::string error;
+    CHECK(parseMessage(raw, p, error));
+    CHECK_EQ(p.header("from"), std::string("test@mail.local"));
+    CHECK_EQ(p.header("SUBJECT"), std::string("Report"));
+    CHECK_EQ(p.body, normalizeLineEndings(m.body));
+    CHECK_EQ(p.attachments.size(), static_cast<size_t>(4));
+    for (size_t i = 0; i < 4; ++i) {
+        CHECK_EQ(p.attachments[i].filename, m.attachments[i].filename);
+        CHECK(p.attachments[i].data == m.attachments[i].data);
+    }
+    CHECK_EQ(p.attachments[1].data.size(), static_cast<size_t>(0));
+}
+
+TEST(mime_plain_message_and_folded_header) {
+    std::string raw = "From: test <test@mail.local>\r\nSubject: a long\r\n  folded subject\r\n\r\nHello\r\nWorld\r\n";
+    ParsedMessage p;
+    std::string error;
+    CHECK(parseMessage(raw, p, error));
+    CHECK_EQ(p.header("Subject"), std::string("a long folded subject"));
+    CHECK_EQ(extractAddress(p.header("From")), std::string("test@mail.local"));
+    CHECK_EQ(p.body, std::string("Hello\r\nWorld"));
+}
+
+TEST(mime_validation_errors) {
+    ParsedMessage p;
+    std::string error;
+    CHECK(!parseMessage("", p, error));
+    CHECK(!parseMessage("this is not a header\r\n\r\nbody\r\n", p, error));
+    CHECK_CONTAINS(error, "malformed header");
+    CHECK(!parseMessage("From: a@b.c\r\nContent-Type: multipart/mixed\r\n\r\nx\r\n", p, error));
+    CHECK_CONTAINS(error, "boundary");
+    CHECK(!parseMessage("From: a@b.c\r\nContent-Type: multipart/mixed; boundary=\"XX\"\r\n\r\n--XX\r\n"
+                        "Content-Type: text/plain\r\n\r\nhi\r\n",
+                        p, error));
+    CHECK_CONTAINS(error, "closing boundary");
+    CHECK(!parseMessage("From: a@b.c\r\nContent-Type: multipart/mixed; boundary=XX\r\n\r\n--XX\r\n"
+                        "Content-Disposition: attachment; filename=\"a.bin\"\r\nContent-Transfer-Encoding: base64\r\n"
+                        "\r\n!!!notbase64\r\n--XX--\r\n",
+                        p, error));
+    CHECK_CONTAINS(error, "Base64");
+}
+
+TEST(header_parameters) {
+    CHECK_EQ(headerParameter("multipart/mixed; boundary=\"abc def\"", "boundary"), std::string("abc def"));
+    CHECK_EQ(headerParameter("attachment; filename=x.pdf; size=3", "filename"), std::string("x.pdf"));
+    CHECK_EQ(headerParameter("text/plain; xname=bad; name=good", "name"), std::string("good"));
+}
+
+TEST(dot_stuffing) {
+    CHECK_EQ(dotStuff(".a\r\nb\r\n..c\r\n."), std::string("..a\r\nb\r\n...c\r\n..\r\n"));
+    CHECK_EQ(dotStuff("no newline"), std::string("no newline\r\n"));
 }
 
 TEST(usernames_addresses_and_filenames_are_sanitised) {
