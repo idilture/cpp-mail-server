@@ -42,6 +42,7 @@ bool MailboxManager::load(std::string& error) {
     {
         std::lock_guard<std::mutex> lock(idMutex_);
         nextId_ = std::max<uint64_t>({fileNext, maxId + 1, 1});
+        reservedUntil_ = nextId_;
     }
     MAIL_LOG(Info, "STORAGE", "loaded " << total << " message(s) for " << mailboxes_.size()
                                         << " mailbox(es) from " << storage_.root().string());
@@ -50,10 +51,11 @@ bool MailboxManager::load(std::string& error) {
 
 uint64_t MailboxManager::allocateId(std::string& error) {
     std::lock_guard<std::mutex> lock(idMutex_);
-    uint64_t id = nextId_;
-    if (!storage_.saveNextId(id + 1, error)) return 0;
-    nextId_ = id + 1;
-    return id;
+    if (nextId_ >= reservedUntil_) {
+        if (!storage_.saveNextId(nextId_ + kIdBlock, error)) return 0;
+        reservedUntil_ = nextId_ + kIdBlock;
+    }
+    return nextId_++;
 }
 
 bool MailboxManager::storeMessage(MessageMeta& meta, const std::string& raw, std::string& error) {

@@ -311,6 +311,39 @@ TEST(account_store_checks_hashed_and_plain_passwords) {
     CHECK_CONTAINS(error, "sha256");
 }
 
+TEST(message_ids_are_reserved_in_blocks) {
+    testing::TempDir dir;
+    auto nextIdFile = [&] {
+        std::ifstream in(dir.path() / "next_id");
+        uint64_t v = 0;
+        in >> v;
+        return v;
+    };
+    uint64_t lastId = 0;
+    {
+        MailboxManager mm(dir.path(), {"test1"});
+        std::string error;
+        CHECK(mm.load(error));
+        for (int i = 0; i < 3; ++i) {
+            MessageMeta m;
+            m.owner = "test1";
+            CHECK(mm.storeMessage(m, "From: a@b.c\r\n\r\nx\r\n", error));
+            CHECK_EQ(m.id, static_cast<uint64_t>(i + 1));
+            lastId = m.id;
+        }
+        CHECK_EQ(nextIdFile(), static_cast<uint64_t>(65));
+    }
+    MailboxManager mm(dir.path(), {"test1"});
+    std::string error;
+    CHECK(mm.load(error));
+    MessageMeta m;
+    m.owner = "test1";
+    CHECK(mm.storeMessage(m, "From: a@b.c\r\n\r\ny\r\n", error));
+    CHECK(m.id > lastId);
+    CHECK_EQ(m.id, static_cast<uint64_t>(65));
+    CHECK_EQ(nextIdFile(), static_cast<uint64_t>(129));
+}
+
 TEST(line_reader_handles_split_and_coalesced_input) {
     int sv[2];
     CHECK(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);

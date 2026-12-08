@@ -103,8 +103,10 @@ private:
 
     MailboxStorage storage_;
     std::map<std::string, std::unique_ptr<Mailbox>> mailboxes_;
+    static constexpr uint64_t kIdBlock = 64;
     std::mutex idMutex_;
     uint64_t nextId_ = 1;
+    uint64_t reservedUntil_ = 1;
 };
 
 }
