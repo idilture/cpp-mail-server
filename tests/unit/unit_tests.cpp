@@ -1,5 +1,11 @@
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <thread>
+
 #include "mail/base64.hpp"
 #include "mail/message.hpp"
+#include "mail/net.hpp"
 #include "mail/strings.hpp"
 #include "test_support.hpp"
 
@@ -129,6 +135,44 @@ TEST(header_parameters) {
 TEST(dot_stuffing) {
     CHECK_EQ(dotStuff(".a\r\nb\r\n..c\r\n."), std::string("..a\r\nb\r\n...c\r\n..\r\n"));
     CHECK_EQ(dotStuff("no newline"), std::string("no newline\r\n"));
+}
+
+TEST(line_reader_handles_split_and_coalesced_input) {
+    int sv[2];
+    CHECK(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+    Socket a(sv[0]), b(sv[1]);
+    std::thread writer([&] {
+        const std::string parts[] = {"HE", "LO x", "\r", "\nMAIL FROM:<a@b.c>\r\nRCPT TO:<d@e.f>\r\nLF only\n",
+                                     "partial line without end"};
+        for (const std::string& p : parts) {
+            sendAll(b.fd(), p);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        b.shutdownBoth();
+    });
+    LineReader reader(a.fd(), 100);
+    std::string line;
+    CHECK(reader.readLine(line) == ReadStatus::Ok);
+    CHECK_EQ(line, std::string("HELO x"));
+    CHECK(reader.readLine(line) == ReadStatus::Ok);
+    CHECK_EQ(line, std::string("MAIL FROM:<a@b.c>"));
+    CHECK(reader.readLine(line) == ReadStatus::Ok);
+    CHECK_EQ(line, std::string("RCPT TO:<d@e.f>"));
+    CHECK(reader.readLine(line) == ReadStatus::Ok);
+    CHECK_EQ(line, std::string("LF only"));
+    CHECK(reader.readLine(line) == ReadStatus::Closed);
+    writer.join();
+}
+
+TEST(line_reader_bounds_line_length) {
+    int sv[2];
+    CHECK(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+    Socket a(sv[0]), b(sv[1]);
+    std::thread writer([&] { sendAll(b.fd(), std::string(5000, 'A')); });
+    LineReader reader(a.fd(), 1000);
+    std::string line;
+    CHECK(reader.readLine(line) == ReadStatus::TooLong);
+    writer.join();
 }
 
 TEST(usernames_addresses_and_filenames_are_sanitised) {

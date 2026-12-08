@@ -19,6 +19,7 @@ add_library(mailcore STATIC
   src/common/strings.cpp
   src/common/base64.cpp
   src/common/message.cpp
+  src/common/net.cpp
 )
 target_include_directories(mailcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(mailcore PUBLIC Threads::Threads)
