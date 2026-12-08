@@ -25,6 +25,7 @@ add_library(mailcore STATIC
   src/common/spam_filter.cpp
   src/storage/mailbox_storage.cpp
   src/storage/mailbox_manager.cpp
+  src/protocols/smtp_handler.cpp
 )
 target_include_directories(mailcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(mailcore PUBLIC Threads::Threads)

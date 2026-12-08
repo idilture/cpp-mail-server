@@ -1,0 +1,65 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "mail/config.hpp"
+#include "mail/spam_filter.hpp"
+#include "mail/storage.hpp"
+
+namespace mail {
+struct ServerContext {
+    const ServerConfig& config;
+    MailboxManager& mailboxes;
+    const AccountStore& accounts;
+    const SpamFilter& spamFilter;
+};
+
+class ProtocolHandler {
+public:
+    struct Reply {
+        std::string text;
+        bool close = false;
+    };
+    virtual ~ProtocolHandler() = default;
+    virtual const char* name() const = 0;
+    virtual std::string greeting() = 0;
+    virtual Reply handleCommand(const std::string& line) = 0;
+
+    virtual std::string fatalReply(const std::string& reason) = 0;
+
+    virtual void onDisconnect() {}
+
+    virtual std::string loggable(const std::string& line) const { return line; }
+};
+
+class SMTPHandler : public ProtocolHandler {
+public:
+    enum class SMTPState { Connected, Greeted, MailFrom, RcptTo, Data };
+
+    SMTPHandler(ServerContext& ctx, uint64_t sessionId);
+    const char* name() const override { return "SMTP"; }
+    std::string greeting() override;
+    Reply handleCommand(const std::string& line) override;
+    std::string fatalReply(const std::string& reason) override;
+    void onDisconnect() override;
+    std::string loggable(const std::string& line) const override;
+    SMTPState state() const { return state_; }
+
+private:
+    Reply handleDataLine(const std::string& line);
+    std::string submitMessage();
+    void resetTransaction();
+
+    ServerContext& ctx_;
+    uint64_t sessionId_;
+    SMTPState state_ = SMTPState::Connected;
+    std::string clientName_;
+    std::string mailFrom_;
+    std::vector<std::string> recipients_;
+    std::string data_;
+    bool overflow_ = false;
+};
+}
