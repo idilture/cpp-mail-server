@@ -1,0 +1,164 @@
+# Evaluation set (synthetic, hand-written, 40 messages: 20 ham, 20 spam).
+# Includes deliberately difficult cases (marked "hard") on both sides.
+# Small classroom dataset: results do not indicate real-world effectiveness.
+### id=h01 label=ham
+Subject: Meeting moved
+The project meeting is moved to Thursday at 14:00 in the library.
+
+### id=h02 label=ham
+Subject: Question about POP3
+Does RETR change the read flag in your implementation, or only IMAP FETCH?
+
+### id=h03 label=ham
+Subject: Reading list
+Please read chapter 7.2 of the textbook before next week.
+
+### id=h04 label=ham
+Subject: Dinner
+Mom says dinner is at eight. Bring bread on your way home.
+
+### id=h05 label=ham
+Subject: Invoice 2026-114
+Attached is the invoice for October. Payment is due within 30 days.
+
+### id=h06 label=ham
+Subject: Code review
+I left three comments on the mailbox manager. The lock order looks fine.
+
+### id=h07 label=ham difficulty=hard
+Subject: Are you free on Saturday?
+Are you free on Saturday? We could study for the exam together. Entry is free.
+
+### id=h08 label=ham difficulty=hard
+Subject: Useful links
+RFC 5321: https://www.rfc-editor.org/rfc/rfc5321
+RFC 1939: https://www.rfc-editor.org/rfc/rfc1939
+RFC 9051: https://www.rfc-editor.org/rfc/rfc9051
+
+### id=h09 label=ham difficulty=hard
+Subject: Congratulations!!!
+Congratulations on your graduation!!! We are so proud of you!!!
+
+### id=h10 label=ham
+Subject: Weekend plans
+Hiking on Sunday if the weather is good. I will bring water and snacks.
+
+### id=h11 label=ham
+Subject: Library notice
+The book you reserved is ready for pickup at the front desk.
+
+### id=h12 label=ham
+Subject: Re: benchmark results
+The 1 MB case took longer than expected; I think the disk write dominates.
+
+### id=h13 label=ham difficulty=hard
+Subject: NASA ISS TLE
+The ISS TLE from NASA and ESA is attached. Check the UTC epoch in the TLE file.
+
+### id=h14 label=ham
+Subject: Shopping list
+Milk, eggs, tomatoes, cheese and coffee.
+
+### id=h15 label=ham difficulty=hard
+Subject: Cheap flights for the conference
+I found cheap flights to the conference, see www.airline.example for the schedule.
+
+### id=h16 label=ham
+Subject: Password reset requested
+You asked to reset your course portal password. If this was not you, ignore this email.
+
+### id=h17 label=ham
+Subject: Thank you
+Thank you for helping me with the socket code yesterday.
+
+### id=h18 label=ham
+Subject: Exam room
+The midterm will be held in hall A. Bring your student ID.
+
+### id=h19 label=ham difficulty=hard
+Subject: Team dinner - claim your seat
+Claim your seat for the team dinner by Friday, the restaurant needs a number.
+
+### id=h20 label=ham
+Subject: Draft report
+Here is the draft of the final report. Section 4 still needs the charts.
+
+### id=s01 label=spam
+Subject: CONGRATULATIONS WINNER
+You have been selected as our lucky winner! Claim your prize now!!!
+
+### id=s02 label=spam
+Subject: Free iPhone
+Click here to get your FREE iPhone: http://free-phone.example
+
+### id=s03 label=spam
+Subject: Urgent account notice
+URGENT! Verify your account within 24 hours or it will be closed: www.bank-check.example
+
+### id=s04 label=spam
+Subject: MAKE MONEY FAST
+EARN THOUSANDS EVERY WEEK FROM HOME WITH THIS SIMPLE TRICK
+
+### id=s05 label=spam
+Subject: Lottery payout
+Your lottery ticket won 2 million dollars. Send your bank details to receive the cash.
+
+### id=s06 label=spam
+Subject: Cheap pills
+Cheap viagra, discount prices, guaranteed delivery. Order at http://pills.example
+
+### id=s07 label=spam
+Subject: Crypto opportunity
+Invest in bitcoin and crypto today, guaranteed returns, risk free!!
+
+### id=s08 label=spam
+Subject: Act now!!!
+Limited offer: act now and get 100 off. Unsubscribe anytime.
+
+### id=s09 label=spam
+Subject: Your parcel
+Your parcel is waiting. Pay the customs fee at http://parcel-fee.example and http://track.example
+
+### id=s10 label=spam
+Subject: WIN WIN WIN
+WIN A FREE CRUISE!!! CLICK HERE!!!
+
+### id=s11 label=spam
+Subject: Exclusive deal
+Exclusive discount on luxury watches, cheap prices, free shipping: www.watch-deal.example
+
+### id=s12 label=spam
+Subject: Account suspended
+We detected unusual activity. Verify your account at http://secure.example to avoid suspension!!
+
+### id=s13 label=spam
+Subject: Prize notification
+Dear customer, you are the winner of our monthly prize draw. Claim it at www.prize.example
+
+### id=s14 label=spam difficulty=hard
+Subject: Business proposal
+Dear friend, I am a lawyer representing a late client and need your help to transfer funds abroad.
+
+### id=s15 label=spam difficulty=hard
+Subject: Hello dear
+hello dear, i saw your profile and want to know you better, please reply soon
+
+### id=s16 label=spam difficulty=hard
+Subject: Invoice overdue
+Your invoice is overdue. Open the attached document to see the payment details.
+
+### id=s17 label=spam
+Subject: Work from home
+Earn money from home, no experience needed. Visit http://jobs.example now!
+
+### id=s18 label=spam
+Subject: FINAL NOTICE
+FINAL NOTICE: YOUR SUBSCRIPTION EXPIRES TODAY. RENEW IMMEDIATELY TO KEEP ACCESS!!!
+
+### id=s19 label=spam
+Subject: Cash bonus
+Get a cash bonus of 500 dollars, guaranteed, click here: http://bonus.example
+
+### id=s20 label=spam
+Subject: Gift card
+You win a free gift card!! Claim at www.gift.example before it expires!!

@@ -1,0 +1,49 @@
+# Tuning set (synthetic, hand-written). Used only to choose the default
+# weights/threshold; the evaluation set was not used for tuning.
+### id=t01 label=ham
+Subject: Lab report deadline
+Hi all, the lab report for week 11 is due on Friday. Please upload a PDF.
+
+### id=t02 label=ham
+Subject: Lunch?
+Are you free for lunch tomorrow around noon?
+
+### id=t03 label=ham
+Subject: Slides for the networks lecture
+The slides are on the course page: https://lms.example.edu/course/blm431
+
+### id=t04 label=ham
+Subject: Great news!
+We passed the review! Thanks everyone for the hard work.
+
+### id=t05 label=ham
+Subject: Server logs
+I attached the logs from last night. The SMTP session timed out twice.
+
+### id=t06 label=ham
+Subject: Re: project meeting
+Fine by me, let us meet at 10 in room B204.
+
+### id=t07 label=spam
+Subject: You are a WINNER
+Congratulations! You win a cash prize. Click here to claim it now!!!
+
+### id=t08 label=spam
+Subject: FREE crypto bonus
+Get free bitcoin today at http://bonus.example and http://bonus2.example
+
+### id=t09 label=spam
+Subject: URGENT: verify your account
+Your bank account is suspended. Verify your account at www.secure-login.example immediately!!
+
+### id=t10 label=spam
+Subject: LIMITED OFFER ON CHEAP WATCHES
+BUY NOW AND SAVE BIG ON CHEAP LUXURY WATCHES TODAY ONLY
+
+### id=t11 label=spam
+Subject: lottery result
+you have won the million lottery, send your bank details to claim the prize
+
+### id=t12 label=spam
+Subject: Discount just for you
+Act now: 100 off discount guaranteed, risk free. Unsubscribe at http://x.example

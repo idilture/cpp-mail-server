@@ -50,6 +50,12 @@ target_link_libraries(pop3_client PRIVATE mailcore)
 add_executable(imap_client src/clients/imap_main.cpp)
 target_link_libraries(imap_client PRIVATE mailcore)
 
+add_executable(mail_benchmark benchmarks/mail_benchmark.cpp)
+target_link_libraries(mail_benchmark PRIVATE mailcore)
+
+add_executable(spam_eval benchmarks/spam_eval.cpp)
+target_link_libraries(spam_eval PRIVATE mailcore)
+
 enable_testing()
 
 add_executable(unit_tests tests/unit/unit_tests.cpp)
@@ -62,4 +68,8 @@ target_link_libraries(integration_tests PRIVATE mailcore)
 
 add_test(NAME unit_tests COMMAND unit_tests)
 add_test(NAME integration_tests COMMAND integration_tests)
+add_test(NAME spam_evaluation
+         COMMAND spam_eval
+                 --config ${CMAKE_CURRENT_SOURCE_DIR}/config/server.conf
+                 --dataset ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/spam/evaluation.txt)
 set_tests_properties(integration_tests PROPERTIES TIMEOUT 300)
