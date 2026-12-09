@@ -49,7 +49,7 @@
 \thispagestyle{fancy}
 
 \begin{abstract}
-This report presents the completed multi-client e-mail system proposed for BLM431 Computer Networks. The system is written entirely in C++17 with POSIX TCP sockets and no e-mail libraries. A concurrent server exposes separate ports for simplified SMTP-, POP3- and IMAP-like protocols, runs every connection in its own \code{std::thread}, and protects persistent per-user \code{INBOX}, \code{SENT}, \code{JUNK} and \code{TRASH} folders with per-mailbox mutexes. Incoming messages are validated, scored by a transparent rule-based spam filter and may carry Base64 attachments in a simplified MIME-like format. 50 automated C++ tests and a Docker-based restart test pass. Over loopback on an Apple M3, all 1\,440 measured submissions (1\,KB--1\,MB, 1--20 concurrent clients) succeeded; the mean transfer time of a 1\,MB message rose from 34\,ms (1 client) to 125\,ms (20 clients) while aggregate throughput reached about 150\,MB/s. On a 40-message synthetic evaluation set the spam filter achieved a precision of 0.929 and a recall of 0.650.
+This report presents the completed multi-client e-mail system proposed for BLM431 Computer Networks. The system is written entirely in C++17 with POSIX TCP sockets and no e-mail libraries; OpenSSL is used only for the optional TLS layer. A concurrent server exposes separate ports for simplified SMTP-, POP3- and IMAP-like protocols, runs every connection in its own \code{std::thread}, and protects persistent per-user \code{INBOX}, \code{SENT}, \code{JUNK} and \code{TRASH} folders with per-mailbox mutexes. Incoming messages are validated, scored by a transparent rule-based spam filter and may carry Base64 attachments in a simplified MIME-like format. All three protocols can upgrade a connection to TLS with STARTTLS, which the proposal had listed as future work. 57 automated C++ tests and a Docker-based restart test pass. Over loopback on an Apple M3, all 1\,440 measured submissions (1\,KB--1\,MB, 1--20 concurrent clients) succeeded; the mean transfer time of a 1\,MB message rose from 34\,ms (1 client) to 125\,ms (20 clients) while aggregate throughput reached about 150\,MB/s. On a 40-message synthetic evaluation set the spam filter achieved a precision of 0.929 and a recall of 0.650.
 \end{abstract}
 
 \newpage
@@ -59,7 +59,7 @@ This report presents the completed multi-client e-mail system proposed for BLM43
 
 Electronic mail uses SMTP to transfer messages and POP3 or IMAP to access mailboxes \cite{smtp,pop3,imap}. The goal of this project was to implement simplified versions of these application-layer protocols in C++ on top of TCP sockets, without existing e-mail libraries \cite{lecture_application}, and to evaluate correctness and performance experimentally.
 
-Every item promised in the proposal has been implemented: separate protocol ports, thread-per-session concurrency, per-mailbox locking, persistent folders, the SMTP state machine, POP3 retrieval with deferred deletion to \code{TRASH}, IMAP-like folder operations, validation, spam routing, attachments, logging, CMake and Docker support, functional tests, performance measurements and spam evaluation. The final architecture is shown in Fig.~\ref{fig:system_architecture}; compared with the proposal it adds explicit \code{ClientSession} threads, a storage layer split into immutable message files and small metadata records, and a client library shared by the command-line clients, the tests and the benchmark. The complete source code, a protocol specification, a requirements traceability matrix and the raw measurement data accompany this report.
+Every item promised in the proposal has been implemented: separate protocol ports, thread-per-session concurrency, per-mailbox locking, persistent folders, the SMTP state machine, POP3 retrieval with deferred deletion to \code{TRASH}, IMAP-like folder operations, validation, spam routing, attachments, logging, CMake and Docker support, functional tests, performance measurements and spam evaluation. TLS, which the proposal named as future work, has also been added. The final architecture is shown in Fig.~\ref{fig:system_architecture}; compared with the proposal it adds explicit \code{ClientSession} threads, a storage layer split into immutable message files and small metadata records, and a client library shared by the command-line clients, the tests and the benchmark. The complete source code, a protocol specification, a requirements traceability matrix and the raw measurement data accompany this report.
 
 \begin{figure}[H]
 \centering
@@ -142,7 +142,9 @@ The system was implemented and tested on a MacBook Pro (Apple M3, 8\,GB RAM, mac
 
   \item \textbf{Security and processing:} authentication uses local test accounts whose passwords are stored only as salted SHA-256 hashes (\code{user:sha256:salt:hash}); SHA-256 is implemented in the project, checked against the standard test vectors, and hashes are compared in constant time. Usernames, folders and attachment file names are validated to prevent path traversal, and passwords are masked in logs. Messages are validated (header syntax, valid \code{From}, multipart boundaries, Base64, size $\le$ 8\,MiB) and classified as \code{INBOX} or \code{JUNK}. Attachments use \code{multipart/mixed} parts with Base64 bodies \cite{mime}.
 
-  \item \textbf{Testing:} 24 unit tests (Base64, SHA-256, accounts, MIME-like parsing, dot-stuffing, spam rules, metadata records, storage reload, id blocks, TCP framing over socket pairs, IMAP parsing, sanitisation) and 26 integration tests that start a real server on ephemeral ports with a temporary data directory. A Docker Compose setup runs the server and a separate C++ tester container on a named volume, destroys and re-creates the server container, and verifies the stored state.
+  \item \textbf{STARTTLS:} \code{STARTTLS} (SMTP, IMAP) and \code{STLS} (POP3) upgrade the existing TCP connection to TLS 1.2 or 1.3 using OpenSSL \cite{starttls}. The handler answers in plain text, \code{ClientSession} runs the handshake on the same socket, and from then on \code{LineReader} and all replies go through the TLS channel, so the protocol code is unchanged. Bytes received between the STARTTLS command and the handshake are discarded and the protocol state is reset (SMTP requires a new \code{EHLO}); this prevents plain-text command injection into the encrypted session. Clients verify the server certificate and host name. \code{mail\_server --make-cert} creates a self-signed EC P-256 test certificate for \code{localhost} and \code{127.0.0.1}; with \code{require\_tls} the server refuses \code{LOGIN}, \code{USER}/\code{PASS} and \code{MAIL} on unencrypted connections. A small relay, \code{wire\_tap}, prints the bytes on the wire: without TLS the password and the message are readable, with TLS only ciphertext follows the upgrade.
+
+  \item \textbf{Testing:} 25 unit tests (Base64, SHA-256, TLS certificates, accounts, MIME-like parsing, dot-stuffing, spam rules, metadata records, storage reload, id blocks, TCP framing over socket pairs, IMAP parsing, sanitisation) and 32 integration tests that start a real server on ephemeral ports with a temporary data directory. A Docker Compose setup runs the server and a separate C++ tester container on a named volume, destroys and re-creates the server container, and verifies the stored state.
 \end{itemize}
 
 \section{Theory}
@@ -165,7 +167,7 @@ where $k$, $l$ and $p$ count keyword hits, links and punctuation signals, and $r
 
 \subsection{Functional verification}
 
-All 50 C++ tests pass natively (macOS, clang) and inside the Docker build stage (Linux, GCC). Among other things they verify invalid SMTP sequences (replies \code{503}, \code{501} and \code{550}), split and pipelined TCP input, overlong lines, rejection of malformed and oversized messages, POP3 deletion on \code{QUIT} (visible in IMAP \code{TRASH}) and its cancellation by \code{RSET}, disconnect or server shutdown, IMAP flag updates, moves and searches, \code{IDLE} push notifications, mailbox isolation between users, spam routing, byte-exact attachments (binary data, null bytes, empty file, all padding cases), and persistence of folders, flags, scores and attachments across restarts. Under contention (20 clients $\times$ 5 messages to one mailbox; concurrent IMAP moves, POP3 deletions, flag updates and new deliveries) no message was lost or duplicated, all ids were unique, and the on-disk state matched memory after a restart. The Docker test also passed: after the server container was destroyed and re-created, all expected messages, flags, scores and attachment bytes were present, and POP3 and IMAP returned identical bytes.
+All 57 C++ tests pass natively (macOS, clang) and inside the Docker build stage (Linux, GCC). Among other things they verify invalid SMTP sequences (replies \code{503}, \code{501} and \code{550}), split and pipelined TCP input, overlong lines, rejection of malformed and oversized messages, POP3 deletion on \code{QUIT} (visible in IMAP \code{TRASH}) and its cancellation by \code{RSET}, disconnect or server shutdown, IMAP flag updates, moves and searches, \code{IDLE} push notifications, STARTTLS in all three protocols (including rejection of an untrusted certificate and of commands injected before the handshake), mailbox isolation between users, spam routing, byte-exact attachments (binary data, null bytes, empty file, all padding cases), and persistence of folders, flags, scores and attachments across restarts. Under contention (20 clients $\times$ 5 messages to one mailbox; concurrent IMAP moves, POP3 deletions, flag updates and new deliveries) no message was lost or duplicated, all ids were unique, and the on-disk state matched memory after a restart. The Docker test also passed: after the server container was destroyed and re-created, all expected messages, flags, scores and attachment bytes were present, and POP3 and IMAP returned identical bytes.
 
 \subsection{Performance}
 
@@ -283,11 +285,11 @@ The single false positive is a congratulation e-mail with many exclamation marks
 
 \section{Remarks and Recommendations}
 
-The project delivers a working concurrent mail system that implements selected behaviours of SMTP, POP3 and IMAP. The tests support its key design decisions: line framing over a byte stream, one state machine per session, one lock per mailbox with I/O outside the lock, and an acknowledgment sent only after the data is stored. The system is intentionally simplified. It has no TLS, no SMTP authentication (\code{MAIL FROM} is not verified), passwords that are hashed on disk but sent unencrypted, no relaying or DNS, a fixed set of folders, no full IMAP UID semantics, and writes that are not \code{fsync}ed (they survive process restarts but are not guaranteed against power loss).
+The project delivers a working concurrent mail system that implements selected behaviours of SMTP, POP3 and IMAP. The tests support its key design decisions: line framing over a byte stream, one state machine per session, one lock per mailbox with I/O outside the lock, and an acknowledgment sent only after the data is stored. The system is intentionally simplified. TLS is available only through STARTTLS with a self-signed test certificate, so passwords are sent unencrypted unless the client upgrades or \code{require\_tls} is set. There is no SMTP authentication (\code{MAIL FROM} is not verified), no relaying or DNS, a fixed set of folders, no full IMAP UID semantics, and writes that are not \code{fsync}ed (they survive process restarts but are not guaranteed against power loss).
 
 Recommended future work:
 \begin{itemize}
-  \item TLS (STARTTLS), SMTP AUTH and a slow password hash such as bcrypt or Argon2.
+  \item A CA-signed certificate, implicit-TLS ports, SMTP AUTH and a slow password hash such as bcrypt or Argon2.
   \item Making delivery a journaled multi-file transaction.
   \item Streaming parsing for large messages and an event-driven I/O model (\code{kqueue} or \code{epoll}) instead of one thread per connection.
   \item A statistical spam classifier (e.g.\ naive Bayes) trained and evaluated on a real, larger labelled corpus.
@@ -341,6 +343,10 @@ A. S. Tanenbaum and D. J. Wetherall,
 \textit{Computer Networks},
 5th ed., Prentice Hall, 2011,
 Secs. 6.1.3--6.1.4, 6.5, and 7.2.
+
+\bibitem{starttls}
+P. Hoffman,
+``SMTP Service Extension for Secure SMTP over TLS,'' RFC 3207, 2002.
 
 \end{thebibliography}
 

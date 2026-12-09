@@ -12,6 +12,7 @@
 #include "mail/protocols.hpp"
 #include "mail/spam_filter.hpp"
 #include "mail/storage.hpp"
+#include "mail/tls.hpp"
 
 namespace mail {
 enum class Protocol { SMTP = 0, POP3 = 1, IMAP = 2 };
@@ -20,13 +21,17 @@ const char* protocolName(Protocol p);
 class ClientSession {
 public:
     ClientSession(int clientSocket, std::unique_ptr<ProtocolHandler> handler, const ServerConfig& config,
-                  uint64_t sessionId, std::string peer);
+                  uint64_t sessionId, std::string peer, const TlsContext* tls = nullptr);
     void processCommands();
 
 private:
     ReadStatus waitForInput(const LineReader& reader);
+    bool send(const std::string& text);
+    bool upgradeToTls(LineReader& reader);
 
     int clientSocket_;
+    const TlsContext* tls_;
+    std::unique_ptr<TlsChannel> channel_;
     std::unique_ptr<ProtocolHandler> handler_;
     const ServerConfig& config_;
     uint64_t sessionId_;
@@ -44,6 +49,7 @@ public:
 
     void stop();
     bool running() const { return running_; }
+    bool tlsEnabled() const { return tls_ != nullptr; }
     uint16_t port(Protocol p) const { return ports_[static_cast<int>(p)]; }
     size_t activeSessions() const { return active_; }
     MailboxManager& mailboxes() { return *mailboxes_; }
@@ -65,6 +71,7 @@ private:
     std::unique_ptr<SpamFilter> spamFilter_;
     std::unique_ptr<MailboxManager> mailboxes_;
     std::unique_ptr<ServerContext> context_;
+    std::unique_ptr<TlsContext> tls_;
 
     Socket listeners_[3];
     uint16_t ports_[3] = {0, 0, 0};

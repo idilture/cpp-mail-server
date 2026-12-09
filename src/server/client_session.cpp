@@ -8,8 +8,9 @@
 
 namespace mail {
 ClientSession::ClientSession(int clientSocket, std::unique_ptr<ProtocolHandler> handler, const ServerConfig& config,
-                             uint64_t sessionId, std::string peer)
+                             uint64_t sessionId, std::string peer, const TlsContext* tls)
     : clientSocket_(clientSocket),
+      tls_(tls),
       handler_(std::move(handler)),
       config_(config),
       sessionId_(sessionId),
@@ -18,7 +19,7 @@ ClientSession::ClientSession(int clientSocket, std::unique_ptr<ProtocolHandler> 
 void ClientSession::processCommands() {
     const char* proto = handler_->name();
     MAIL_LOG(Info, proto, "session " << sessionId_ << ": connection from " << peer_);
-    if (!sendAll(clientSocket_, handler_->greeting())) {
+    if (!send(handler_->greeting())) {
         handler_->onDisconnect();
         return;
     }
@@ -30,7 +31,7 @@ void ClientSession::processCommands() {
         if (status == ReadStatus::Ok) status = reader.readLine(line);
         if (status == ReadStatus::TooLong || status == ReadStatus::Timeout) {
             MAIL_LOG(Warn, proto, "session " << sessionId_ << ": " << toString(status) << ", closing");
-            sendAll(clientSocket_, handler_->fatalReply(status == ReadStatus::Timeout ? "timeout" : "too_long"));
+            send(handler_->fatalReply(status == ReadStatus::Timeout ? "timeout" : "too_long"));
             handler_->onDisconnect();
             break;
         }
@@ -43,9 +44,13 @@ void ClientSession::processCommands() {
             MAIL_LOG(Debug, proto, "session " << sessionId_ << " C: " << handler_->loggable(line));
 
         ProtocolHandler::Reply reply = handler_->handleCommand(line);
-        if (!reply.text.empty() && !sendAll(clientSocket_, reply.text)) {
+        if (!reply.text.empty() && !send(reply.text)) {
             handler_->onDisconnect();
             MAIL_LOG(Info, proto, "session " << sessionId_ << ": send failed, peer gone");
+            break;
+        }
+        if (reply.startTls && !upgradeToTls(reader)) {
+            handler_->onDisconnect();
             break;
         }
         if (reply.close) {
@@ -68,11 +73,33 @@ ReadStatus ClientSession::waitForInput(const LineReader& reader) {
         }
         if (fds[1].revents & POLLIN) {
             std::string updates = handler_->pushUpdates();
-            if (!updates.empty() && !sendAll(clientSocket_, updates)) return ReadStatus::Closed;
+            if (!updates.empty() && !send(updates)) return ReadStatus::Closed;
         }
         if (fds[0].revents) return ReadStatus::Ok;
     }
     return ReadStatus::Ok;
+}
+
+bool ClientSession::send(const std::string& text) {
+    return channel_ ? channel_->writeAll(text) : sendAll(clientSocket_, text);
+}
+
+bool ClientSession::upgradeToTls(LineReader& reader) {
+    const char* proto = handler_->name();
+    size_t dropped = reader.discardBuffered();
+    if (dropped > 0)
+        MAIL_LOG(Warn, proto, "session " << sessionId_ << ": discarded " << dropped
+                                         << " plain-text byte(s) sent before the TLS handshake");
+    std::string error;
+    channel_ = TlsChannel::accept(*tls_, clientSocket_, error);
+    if (!channel_) {
+        MAIL_LOG(Warn, proto, "session " << sessionId_ << ": " << error);
+        return false;
+    }
+    reader.useTls(channel_.get());
+    handler_->onTlsStarted();
+    MAIL_LOG(Info, proto, "session " << sessionId_ << ": TLS started (" << channel_->summary() << ")");
+    return true;
 }
 
 }

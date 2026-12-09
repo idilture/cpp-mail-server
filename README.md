@@ -10,14 +10,17 @@ IMAP-like protocols. Messages are stored persistently in per-user `INBOX`, `SENT
 carry Base64-encoded attachments in a simplified MIME-like format.
 
 > This is **not** an RFC-compliant mail server and is not meant for the Internet: no
-> TLS, no DNS/MX relay, passwords travel in plain text over the socket. See *Limitations*.
+> DNS/MX relay and no SMTP AUTH. Sessions can be encrypted with STARTTLS (OpenSSL);
+> without it, passwords travel in plain text over the socket. See *Limitations*.
 
 ## Quick start (macOS, Apple Silicon, no Docker needed)
 
 ```sh
+brew install openssl@3                            # only dependency (TLS); found by CMake
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure        # unit + integration + spam evaluation
+./build/mail_server --make-cert                   # once: self-signed test certificate in config/tls/
 ./build/mail_server --config config/server.conf   # Ctrl+C to stop
 ```
 
@@ -48,6 +51,15 @@ In a second terminal:
 # POP3: list, retrieve (save attachments), delete, commit with QUIT
 ./build/pop3_client --user test1 --pass test1 --save-dir saved list retr:1 dele:1 quit
 cmp README.md saved/README.md && echo "attachment identical"
+
+# STARTTLS: any client with --tls upgrades the connection and verifies the server
+# certificate against config/tls/server.crt (or --ca FILE)
+./build/pop3_client --tls --user test1 --pass test1 list quit
+
+# See what the network sees: wire_tap relays port 2626 -> 2110 and prints every byte
+./build/wire_tap --listen 2626 --to 2110
+./build/pop3_client --port 2626 --user test1 --pass test1 retr:1 quit         # password and mail readable
+./build/pop3_client --port 2626 --tls --user test1 --pass test1 retr:1 quit   # only ciphertext after STLS
 ```
 
 Every client prints the protocol transcript (`C:` / `S:` lines); `--quiet` hides it.
@@ -58,7 +70,7 @@ The server can also be tested by hand with `nc 127.0.0.1 2525`.
 | Path | Contents |
 |---|---|
 | `include/mail/` | Public headers of the core library (`mailcore`) |
-| `src/common/` | Strings, Base64, SHA-256, MIME-like messages, sockets/framing, logger, config, spam filter |
+| `src/common/` | Strings, Base64, SHA-256, MIME-like messages, sockets/framing, TLS (OpenSSL), logger, config, spam filter |
 | `src/storage/` | `MailboxStorage` (files) and `MailboxManager` (per-mailbox mutex + index) |
 | `src/protocols/` | `SMTPHandler`, `POP3Handler`, `IMAPHandler` state machines |
 | `src/server/` | `MailServer` (3 listeners, thread per session), `ClientSession`, `main` |
@@ -66,6 +78,7 @@ The server can also be tested by hand with `nc 127.0.0.1 2525`.
 | `tests/unit/`, `tests/integration/` | C++ tests run by CTest; Docker test client |
 | `tests/fixtures/spam/` | Labelled synthetic spam/ham datasets (tuning, evaluation) |
 | `benchmarks/` | `mail_benchmark` (performance) and `spam_eval` (precision/recall) |
+| `tools/` | `wire_tap`: a relay that prints the bytes on the wire (plain text vs TLS demo) |
 | `config/` | `server.conf` (native), `docker.conf`, `bench.conf`, `accounts.conf` |
 | `docker/`, `scripts/` | Dockerfile, compose file, orchestration scripts (no test logic) |
 | `docs/` | Protocol specification, traceability matrix, demo script, Q&A guide |
@@ -100,6 +113,13 @@ The server can also be tested by hand with `nc 127.0.0.1 2525`.
   STORE ±FLAGS (\Seen), MOVE, SEARCH (ALL|SEEN|UNSEEN|FROM|SUBJECT), IDLE, NOOP, CLOSE, LOGOUT`.
   `IDLE` keeps the connection open and the server pushes `EXISTS`, `EXPUNGE` and flag
   changes as they happen, so the client does not have to poll.
+- **STARTTLS.** `STARTTLS` (SMTP, IMAP) and `STLS` (POP3) upgrade the open TCP
+  connection to TLS 1.2+ with OpenSSL; the server then restarts the protocol state
+  (SMTP needs a new `EHLO`). Bytes the client sent before the handshake are discarded,
+  so plain-text commands cannot be injected into the encrypted session. Clients verify
+  the server certificate and host name. `require_tls = true` refuses logins and `MAIL`
+  on unencrypted connections. `mail_server --make-cert` creates a self-signed P-256
+  certificate for `localhost`/`127.0.0.1`.
 - **Accounts.** Passwords are checked against a salted SHA-256 hash (own implementation,
   tested with the official test vectors) using a constant-time comparison.
 - **Spam filter.** Weighted keywords, links, uppercase ratio and punctuation; score ≥
@@ -112,7 +132,7 @@ Details: [`docs/protocol-spec.md`](docs/protocol-spec.md).
 ## Tests and evidence
 
 ```sh
-ctest --test-dir build --output-on-failure      # 24 unit + 26 integration tests
+ctest --test-dir build --output-on-failure      # 25 unit + 32 integration tests
 ./scripts/run_benchmark.sh --reps 10 --warmup 1  # Release build, native, writes results/
 ./build/spam_eval --dataset tests/fixtures/spam/evaluation.txt --csv results/spam_evaluation.csv
 ./scripts/docker_integration.sh                  # needs Docker Desktop running
@@ -138,7 +158,9 @@ about 9–28 % (`results/id_allocation_comparison.txt`). On the 40-message evalu
 
 ## Limitations (honest scope)
 
-Simplified subsets of SMTP/POP3/IMAP only; no TLS, no SMTP AUTH (`MAIL FROM` is not
-authenticated), passwords are hashed on disk but sent unencrypted, no relay/DNS, fixed four folders, no full IMAP
+Simplified subsets of SMTP/POP3/IMAP only; TLS only via STARTTLS with a self-signed test
+certificate (no implicit-TLS ports, no client certificates), no SMTP AUTH (`MAIL FROM` is
+not authenticated), passwords are sent unencrypted unless the client uses STARTTLS (or
+`require_tls` is set), no relay/DNS, fixed four folders, no full IMAP
 UID semantics, writes are not `fsync`ed (survive process restarts, not necessarily power
 loss), rule-based spam filter evaluated on a small synthetic dataset.

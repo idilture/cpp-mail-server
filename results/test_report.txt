@@ -43,21 +43,21 @@ test 1
 1: [ RUN      ] meta_rejects_corrupt_records
 1: [       OK ] meta_rejects_corrupt_records (0 ms)
 1: [ RUN      ] mailbox_manager_persists_and_reloads
-1: 2026-12-09 21:08:05.881 [INFO ] [STORAGE] loaded 0 message(s) for 2 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-7522-1-94336
-1: 2026-12-09 21:08:05.882 [WARN ] [STORAGE] test1: ignoring uncommitted message 999.eml
-1: 2026-12-09 21:08:05.882 [WARN ] [STORAGE] test1: skipping corrupt record 998.meta (corrupt field header at byte 11)
-1: 2026-12-09 21:08:05.882 [INFO ] [STORAGE] loaded 2 message(s) for 2 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-7522-1-94336
-1: [       OK ] mailbox_manager_persists_and_reloads (3 ms)
+1: 2026-12-09 21:33:47.876 [INFO ] [STORAGE] loaded 0 message(s) for 2 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-10758-1-65533
+1: 2026-12-09 21:33:47.878 [WARN ] [STORAGE] test1: ignoring uncommitted message 999.eml
+1: 2026-12-09 21:33:47.878 [WARN ] [STORAGE] test1: skipping corrupt record 998.meta (corrupt field header at byte 11)
+1: 2026-12-09 21:33:47.878 [INFO ] [STORAGE] loaded 2 message(s) for 2 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-10758-1-65533
+1: [       OK ] mailbox_manager_persists_and_reloads (4 ms)
 1: [ RUN      ] sha256_known_vectors
 1: [       OK ] sha256_known_vectors (14 ms)
 1: [ RUN      ] account_store_checks_hashed_and_plain_passwords
 1: [       OK ] account_store_checks_hashed_and_plain_passwords (0 ms)
 1: [ RUN      ] message_ids_are_reserved_in_blocks
-1: 2026-12-09 21:08:05.899 [INFO ] [STORAGE] loaded 0 message(s) for 1 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-7522-3-33205
-1: 2026-12-09 21:08:05.900 [INFO ] [STORAGE] loaded 3 message(s) for 1 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-7522-3-33205
+1: 2026-12-09 21:33:47.895 [INFO ] [STORAGE] loaded 0 message(s) for 1 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-10758-3-27900
+1: 2026-12-09 21:33:47.896 [INFO ] [STORAGE] loaded 3 message(s) for 1 mailbox(es) from /var/folders/n8/yqfn5qms2tvfqthhgrq3srw00000gn/T/mailsys-test-10758-3-27900
 1: [       OK ] message_ids_are_reserved_in_blocks (2 ms)
 1: [ RUN      ] line_reader_handles_split_and_coalesced_input
-1: [       OK ] line_reader_handles_split_and_coalesced_input (37 ms)
+1: [       OK ] line_reader_handles_split_and_coalesced_input (31 ms)
 1: [ RUN      ] line_reader_bounds_line_length
 1: [       OK ] line_reader_bounds_line_length (0 ms)
 1: [ RUN      ] imap_sequence_sets
@@ -66,9 +66,11 @@ test 1
 1: [       OK ] imap_tokenizer (0 ms)
 1: [ RUN      ] usernames_addresses_and_filenames_are_sanitised
 1: [       OK ] usernames_addresses_and_filenames_are_sanitised (0 ms)
+1: [ RUN      ] tls_certificate_is_created_and_loaded
+1: [       OK ] tls_certificate_is_created_and_loaded (24 ms)
 1: 
-1: 24 passed, 0 failed
-1/3 Test #1: unit_tests .......................   Passed    0.08 sec
+1: 25 passed, 0 failed
+1/3 Test #1: unit_tests .......................   Passed    0.14 sec
 test 2
     Start 2: integration_tests
 
@@ -76,68 +78,82 @@ test 2
 2: Working Directory: /Users/idilture/Desktop/301/azizkubilay/salı/230303020_TÜRE/final_project/build
 2: Test timeout computed to be: 300
 2: [ RUN      ] smtp_valid_delivery_creates_inbox_and_sent_copies
-2: [       OK ] smtp_valid_delivery_creates_inbox_and_sent_copies (206 ms)
+2: [       OK ] smtp_valid_delivery_creates_inbox_and_sent_copies (207 ms)
 2: [ RUN      ] smtp_external_sender_gets_no_sent_copy
 2: [       OK ] smtp_external_sender_gets_no_sent_copy (206 ms)
 2: [ RUN      ] smtp_invalid_command_sequences_and_syntax
-2: [       OK ] smtp_invalid_command_sequences_and_syntax (204 ms)
+2: [       OK ] smtp_invalid_command_sequences_and_syntax (205 ms)
 2: [ RUN      ] smtp_validation_rejects_malformed_messages
-2: 2026-12-09 21:08:06.565 [WARN ] [SMTP] session 1: validation failed: malformed header line: 'just text without headers'
-2: 2026-12-09 21:08:06.565 [WARN ] [SMTP] session 1: validation failed: invalid Base64 data in part 'x'
-2: [       OK ] smtp_validation_rejects_malformed_messages (204 ms)
+2: 2026-12-09 21:33:48.604 [WARN ] [SMTP] session 1: validation failed: malformed header line: 'just text without headers'
+2: 2026-12-09 21:33:48.605 [WARN ] [SMTP] session 1: validation failed: invalid Base64 data in part 'x'
+2: [       OK ] smtp_validation_rejects_malformed_messages (209 ms)
 2: [ RUN      ] smtp_oversize_message_rejected_and_session_recovers
-2: 2026-12-09 21:08:06.772 [WARN ] [SMTP] session 1: rejected oversize message
-2: [       OK ] smtp_oversize_message_rejected_and_session_recovers (205 ms)
+2: 2026-12-09 21:33:48.815 [WARN ] [SMTP] session 1: rejected oversize message
+2: [       OK ] smtp_oversize_message_rejected_and_session_recovers (211 ms)
 2: [ RUN      ] tcp_framing_split_coalesced_and_dot_stuffing
-2: [       OK ] tcp_framing_split_coalesced_and_dot_stuffing (207 ms)
+2: [       OK ] tcp_framing_split_coalesced_and_dot_stuffing (206 ms)
 2: [ RUN      ] overlong_line_closes_connection
-2: 2026-12-09 21:08:07.184 [WARN ] [SMTP] session 1: line too long, closing
+2: 2026-12-09 21:33:49.232 [WARN ] [SMTP] session 1: line too long, closing
 2: [       OK ] overlong_line_closes_connection (406 ms)
 2: [ RUN      ] client_disconnect_during_data_stores_nothing
-2: [       OK ] client_disconnect_during_data_stores_nothing (203 ms)
+2: [       OK ] client_disconnect_during_data_stores_nothing (207 ms)
 2: [ RUN      ] pop3_authentication
-2: 2026-12-09 21:08:07.794 [WARN ] [POP3] session 1: failed login for 'test1'
-2: 2026-12-09 21:08:07.794 [WARN ] [POP3] session 1: failed login for '../etc'
-2: [       OK ] pop3_authentication (204 ms)
+2: 2026-12-09 21:33:49.847 [WARN ] [POP3] session 1: failed login for 'test1'
+2: 2026-12-09 21:33:49.847 [WARN ] [POP3] session 1: failed login for '../etc'
+2: [       OK ] pop3_authentication (206 ms)
 2: [ RUN      ] pop3_list_and_retrieve_marks_read
-2: [       OK ] pop3_list_and_retrieve_marks_read (210 ms)
+2: [       OK ] pop3_list_and_retrieve_marks_read (223 ms)
 2: [ RUN      ] pop3_dele_then_quit_moves_to_trash_visible_via_imap
-2: [       OK ] pop3_dele_then_quit_moves_to_trash_visible_via_imap (212 ms)
+2: [       OK ] pop3_dele_then_quit_moves_to_trash_visible_via_imap (220 ms)
 2: [ RUN      ] pop3_dele_then_rset_or_disconnect_keeps_messages
-2: [       OK ] pop3_dele_then_rset_or_disconnect_keeps_messages (207 ms)
+2: [       OK ] pop3_dele_then_rset_or_disconnect_keeps_messages (217 ms)
 2: [ RUN      ] pop3_server_shutdown_before_quit_discards_marks
-2: [       OK ] pop3_server_shutdown_before_quit_discards_marks (415 ms)
+2: [       OK ] pop3_server_shutdown_before_quit_discards_marks (416 ms)
 2: [ RUN      ] pop3_retr_after_imap_move_reports_error
-2: [       OK ] pop3_retr_after_imap_move_reports_error (213 ms)
+2: [       OK ] pop3_retr_after_imap_move_reports_error (207 ms)
 2: [ RUN      ] imap_login_list_select_fetch_store_move
-2: 2026-12-09 21:08:09.264 [WARN ] [IMAP] session 3: failed login for 'test1'
-2: [       OK ] imap_login_list_select_fetch_store_move (208 ms)
+2: 2026-12-09 21:33:51.348 [WARN ] [IMAP] session 3: failed login for 'test1'
+2: [       OK ] imap_login_list_select_fetch_store_move (217 ms)
 2: [ RUN      ] imap_search_by_flag_sender_and_subject
-2: [       OK ] imap_search_by_flag_sender_and_subject (210 ms)
+2: [       OK ] imap_search_by_flag_sender_and_subject (221 ms)
 2: [ RUN      ] imap_idle_pushes_new_mail_without_polling
-2: [       OK ] imap_idle_pushes_new_mail_without_polling (667 ms)
+2: [       OK ] imap_idle_pushes_new_mail_without_polling (669 ms)
 2: [ RUN      ] imap_idle_reports_flags_and_pop3_deletions
-2: [       OK ] imap_idle_reports_flags_and_pop3_deletions (262 ms)
+2: [       OK ] imap_idle_reports_flags_and_pop3_deletions (267 ms)
 2: [ RUN      ] imap_idle_needs_done_to_finish
-2: [       OK ] imap_idle_needs_done_to_finish (206 ms)
+2: [       OK ] imap_idle_needs_done_to_finish (204 ms)
+2: [ RUN      ] smtp_starttls_encrypts_and_restarts_the_session
+2: [       OK ] smtp_starttls_encrypts_and_restarts_the_session (208 ms)
+2: [ RUN      ] pop3_stls_and_capa
+2: [       OK ] pop3_stls_and_capa (206 ms)
+2: [ RUN      ] imap_starttls_then_login_and_idle_over_tls
+2: [       OK ] imap_starttls_then_login_and_idle_over_tls (211 ms)
+2: [ RUN      ] starttls_discards_commands_injected_before_the_handshake
+2: 2026-12-09 21:33:53.545 [WARN ] [SMTP] session 1: discarded 29 plain-text byte(s) sent before the TLS handshake
+2: [       OK ] starttls_discards_commands_injected_before_the_handshake (205 ms)
+2: [ RUN      ] require_tls_blocks_plain_text_logins
+2: [       OK ] require_tls_blocks_plain_text_logins (213 ms)
+2: [ RUN      ] tls_client_rejects_untrusted_certificate_and_server_without_tls
+2: 2026-12-09 21:33:53.968 [WARN ] [IMAP] session 1: TLS handshake: error:0A000418:SSL routines::tlsv1 alert unknown ca
+2: [       OK ] tls_client_rejects_untrusted_certificate_and_server_without_tls (407 ms)
 2: [ RUN      ] imap_users_cannot_see_other_mailboxes
-2: [       OK ] imap_users_cannot_see_other_mailboxes (212 ms)
+2: [       OK ] imap_users_cannot_see_other_mailboxes (210 ms)
 2: [ RUN      ] spam_like_message_is_routed_to_junk
-2: [       OK ] spam_like_message_is_routed_to_junk (204 ms)
+2: [       OK ] spam_like_message_is_routed_to_junk (205 ms)
 2: [ RUN      ] attachment_integrity_end_to_end
-2: [       OK ] attachment_integrity_end_to_end (228 ms)
+2: [       OK ] attachment_integrity_end_to_end (229 ms)
 2: [ RUN      ] persistence_after_restart
-2: [       OK ] persistence_after_restart (440 ms)
+2: [       OK ] persistence_after_restart (425 ms)
 2: [ RUN      ] concurrent_clients_same_mailbox
-2: [       OK ] concurrent_clients_same_mailbox (236 ms)
+2: [       OK ] concurrent_clients_same_mailbox (241 ms)
 2: [ RUN      ] concurrent_conflicting_move_delete_read
 2: [       OK ] concurrent_conflicting_move_delete_read (478 ms)
 2: [ RUN      ] connection_limit_rejects_extra_clients
-2: 2026-12-09 21:08:12.615 [WARN ] [IMAP] rejected 127.0.0.1:56088: connection limit reached
-2: [       OK ] connection_limit_rejects_extra_clients (205 ms)
+2: 2026-12-09 21:33:56.165 [WARN ] [IMAP] rejected 127.0.0.1:57893: connection limit reached
+2: [       OK ] connection_limit_rejects_extra_clients (206 ms)
 2: 
-2: 26 passed, 0 failed
-2/3 Test #2: integration_tests ................   Passed    6.88 sec
+2: 32 passed, 0 failed
+2/3 Test #2: integration_tests ................   Passed    8.42 sec
 test 3
     Start 3: spam_evaluation
 
@@ -198,4 +214,4 @@ test 3
 
 100% tests passed out of 3
 
-Total Test time (real) =   7.01 sec
+Total Test time (real) =   8.58 sec

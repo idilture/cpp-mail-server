@@ -10,6 +10,7 @@ void usage() {
     std::cout << "Usage: smtp_client --from ADDRESS --to ADDRESS [--to ADDRESS ...]\n"
                  "                   --subject TEXT (--body TEXT | --body-file FILE)\n"
                  "                   [--attach FILE ...] [--host 127.0.0.1] [--port 2525] [--quiet]\n"
+                 "                   [--tls [--ca config/tls/server.crt]]   (STARTTLS, certificate is verified)\n"
                  "Example:\n"
                  "  smtp_client --from test@mail.local --to test1@mail.local --subject \"Hello\" \\\n"
                  "              --body \"Meeting at 10.\" --attach report.pdf\n";
@@ -18,7 +19,7 @@ void usage() {
 }
 
 int main(int argc, char** argv) {
-    mail::CliArgs args = mail::parseCliArgs(argc, argv, {"--quiet", "--help"});
+    mail::CliArgs args = mail::parseCliArgs(argc, argv, {"--quiet", "--help", "--tls"});
     if (args.has("--help") || !args.has("--from") || !args.has("--to")) {
         usage();
         return args.has("--help") ? 0 : 1;
@@ -57,10 +58,22 @@ int main(int argc, char** argv) {
         std::cerr << "error: " << error << "\n";
         return 1;
     }
-    mail::SmtpReply hello = client.hello("smtp-client.local");
+    bool tls = args.has("--tls");
+    mail::SmtpReply hello = tls ? client.ehlo("smtp-client.local") : client.hello("smtp-client.local");
     if (hello.code != 250) {
         std::cerr << "error: HELO rejected: " << hello.code << " " << hello.text << "\n";
         return 1;
+    }
+    if (tls) {
+        if (!client.startTls(args.get("--ca", "config/tls/server.crt"), error)) {
+            std::cerr << "error: " << error << "\n";
+            return 1;
+        }
+        hello = client.ehlo("smtp-client.local");
+        if (hello.code != 250) {
+            std::cerr << "error: EHLO after STARTTLS rejected: " << hello.code << " " << hello.text << "\n";
+            return 1;
+        }
     }
     mail::SmtpReply result = client.sendMail(msg.from, msg.to, raw);
     client.quit();

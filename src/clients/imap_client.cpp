@@ -80,6 +80,15 @@ ImapResponse ImapClient::readResponse(const std::string& tag) {
 
 }
 
+bool ImapClient::startTls(const std::string& caFile, std::string& error) {
+    ImapResponse r = command("STARTTLS");
+    if (!r.ok()) {
+        error = "STARTTLS refused: " + r.status + " " + r.text;
+        return false;
+    }
+    return conn_.startTls(caFile, error);
+}
+
 ImapResponse ImapClient::login(const std::string& user, const std::string& password) {
     return command("LOGIN " + imapQuote(user) + " " + imapQuote(password));
 }

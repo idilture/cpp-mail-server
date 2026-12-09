@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mail/net.hpp"
+#include "mail/tls.hpp"
 
 namespace mail {
 using TraceFn = std::function<void(const std::string&)>;
@@ -20,16 +21,23 @@ public:
     bool readLine(std::string& line);
     bool readExact(size_t n, std::string& out);
     bool waitReadable(int timeoutMs);
+    bool startTls(const std::string& caFile, std::string& error);
     void close();
     bool isOpen() const { return socket_.valid(); }
+    bool tlsActive() const { return channel_ != nullptr; }
     void setTrace(TraceFn trace) { trace_ = std::move(trace); }
     void trace(const std::string& text) const {
         if (trace_) trace_(text);
     }
 
 private:
+    bool write(const std::string& bytes);
+
     Socket socket_;
+    std::string host_;
     std::unique_ptr<LineReader> reader_;
+    std::unique_ptr<TlsContext> tlsContext_;
+    std::unique_ptr<TlsChannel> channel_;
     TraceFn trace_;
 };
 
@@ -45,6 +53,8 @@ public:
     const SmtpReply& greeting() const { return greeting_; }
     SmtpReply command(const std::string& line);
     SmtpReply hello(const std::string& name) { return command("HELO " + name); }
+    SmtpReply ehlo(const std::string& name) { return command("EHLO " + name); }
+    bool startTls(const std::string& caFile, std::string& error);
 
     SmtpReply sendMail(const std::string& from, const std::vector<std::string>& to, const std::string& raw);
 
@@ -71,6 +81,7 @@ public:
     bool connect(const std::string& host, uint16_t port, std::string& error);
     Pop3Reply command(const std::string& line, bool multiline = false);
     Pop3Reply login(const std::string& user, const std::string& password);
+    bool startTls(const std::string& caFile, std::string& error);
     Pop3Reply stat() { return command("STAT"); }
 
     std::vector<std::pair<int, uint64_t>> list();
@@ -109,6 +120,7 @@ public:
     bool connect(const std::string& host, uint16_t port, std::string& error);
     ImapResponse command(const std::string& commandWithoutTag);
     ImapResponse login(const std::string& user, const std::string& password);
+    bool startTls(const std::string& caFile, std::string& error);
     ImapResponse select(const std::string& folder, size_t* exists = nullptr);
     std::vector<ImapSummary> summaries(const std::string& set = "1:*");
     bool fetchBody(size_t seq, std::string& raw);

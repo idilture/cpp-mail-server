@@ -8,6 +8,7 @@
 #include "mail/config.hpp"
 #include "mail/logger.hpp"
 #include "mail/server.hpp"
+#include "mail/tls.hpp"
 
 namespace {
 volatile std::sig_atomic_t g_stopRequested = 0;
@@ -18,6 +19,7 @@ void usage() {
                  "                   [--smtp-port N] [--pop3-port N] [--imap-port N]\n"
                  "                   [--log-level debug|info|warn|error] [--log-file FILE]\n"
                  "       mail_server --hash-password USER PASSWORD\n"
+                 "       mail_server [--config FILE] --make-cert   (self-signed test certificate for STARTTLS)\n"
                  "Defaults: config/server.conf, bind 127.0.0.1, ports 2525/2110/2143.\n";
 }
 
@@ -41,6 +43,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    bool makeCert = false;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
@@ -59,6 +62,7 @@ int main(int argc, char** argv) {
             else if (a == "--imap-port") config.imapPort = static_cast<uint16_t>(std::stoi(next()));
             else if (a == "--log-level") config.logLevel = next();
             else if (a == "--log-file") config.logFile = next();
+            else if (a == "--make-cert") makeCert = true;
             else if (a == "--help" || a == "-h") {
                 usage();
                 return 0;
@@ -71,6 +75,20 @@ int main(int argc, char** argv) {
             std::cerr << "error: invalid number for " << a << "\n";
             return 1;
         }
+    }
+
+    if (makeCert) {
+        if (config.tlsCertFile.empty() || config.tlsKeyFile.empty()) {
+            std::cerr << "error: set tls_cert_file and tls_key_file in " << configPath << "\n";
+            return 1;
+        }
+        if (!mail::createSelfSignedCertificate(config.tlsCertFile, config.tlsKeyFile, config.domain, error)) {
+            std::cerr << "error: " << error << "\n";
+            return 1;
+        }
+        std::cout << "Certificate: " << config.tlsCertFile << "\nPrivate key: " << config.tlsKeyFile
+                  << " (mode 600)\nValid for one year for localhost and 127.0.0.1. Clients trust it with --ca.\n";
+        return 0;
     }
 
     mail::Logger::instance().setLevel(mail::parseLogLevel(config.logLevel));
@@ -89,7 +107,8 @@ int main(int argc, char** argv) {
     }
     std::cout << "Mail server running. SMTP=" << server.port(mail::Protocol::SMTP)
               << " POP3=" << server.port(mail::Protocol::POP3) << " IMAP=" << server.port(mail::Protocol::IMAP)
-              << " data=" << config.dataDir << "  (Ctrl+C to stop)" << std::endl;
+              << " data=" << config.dataDir << (server.tlsEnabled() ? " TLS=on" : " TLS=off")
+              << "  (Ctrl+C to stop)" << std::endl;
 
     while (!g_stopRequested) std::this_thread::sleep_for(std::chrono::milliseconds(200));
     server.stop();

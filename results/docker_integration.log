@@ -5,151 +5,153 @@
 #1 DONE 0.0s
 
 #2 [internal] load build definition from Dockerfile
-#2 transferring dockerfile: 919B done
+#2 transferring dockerfile: 1.06kB done
 #2 DONE 0.0s
 
 #3 [internal] load metadata for docker.io/library/debian:bookworm-slim
-#3 ...
+#3 DONE 0.8s
 
-#4 [auth] library/debian:pull token for registry-1.docker.io
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
 #4 DONE 0.0s
 
-#3 [internal] load metadata for docker.io/library/debian:bookworm-slim
-#3 DONE 1.4s
-
-#5 [internal] load .dockerignore
-#5 transferring context: 2B done
+#5 [internal] load build context
+#5 transferring context: 9.56kB done
 #5 DONE 0.0s
 
-#6 [build  1/10] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+#6 [build  1/11] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 #6 resolve docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e 0.0s done
 #6 DONE 0.0s
 
-#7 [internal] load build context
-#7 transferring context: 248.34kB 0.0s done
-#7 DONE 0.0s
+#7 [build  2/11] RUN apt-get update  && apt-get install -y --no-install-recommends g++ cmake make libssl-dev  && rm -rf /var/lib/apt/lists/*
+#7 CACHED
 
-#8 [build  2/10] RUN apt-get update  && apt-get install -y --no-install-recommends g++ cmake make  && rm -rf /var/lib/apt/lists/*
+#8 [build  3/11] WORKDIR /src
 #8 CACHED
 
-#9 [build  3/10] WORKDIR /src
-#9 CACHED
+#9 [build  4/11] COPY CMakeLists.txt ./
+#9 DONE 0.0s
 
-#10 [build  4/10] COPY CMakeLists.txt ./
+#10 [build  5/11] COPY include ./include
 #10 DONE 0.0s
 
-#11 [build  5/10] COPY include ./include
+#11 [build  6/11] COPY src ./src
 #11 DONE 0.0s
 
-#12 [build  6/10] COPY src ./src
+#12 [build  7/11] COPY tests ./tests
 #12 DONE 0.0s
 
-#13 [build  7/10] COPY tests ./tests
+#13 [build  8/11] COPY benchmarks ./benchmarks
 #13 DONE 0.0s
 
-#14 [build  8/10] COPY benchmarks ./benchmarks
+#14 [build  9/11] COPY tools ./tools
 #14 DONE 0.0s
 
-#15 [build  9/10] COPY config ./config
+#15 [build 10/11] COPY config ./config
 #15 DONE 0.0s
 
-#16 [build 10/10] RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release  && cmake --build build --parallel 2  && ctest --test-dir build --output-on-failure
-#16 0.400 -- The CXX compiler identification is GNU 12.2.0
-#16 0.408 -- Detecting CXX compiler ABI info
-#16 0.458 -- Detecting CXX compiler ABI info - done
-#16 0.463 -- Check for working CXX compiler: /usr/bin/c++ - skipped
-#16 0.464 -- Detecting CXX compile features
-#16 0.465 -- Detecting CXX compile features - done
-#16 0.467 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
-#16 0.533 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
-#16 0.533 -- Found Threads: TRUE  
-#16 0.534 -- Configuring done
-#16 0.548 -- Generating done
-#16 0.550 -- Build files have been written to: /src/build
-#16 0.574 [  2%] Building CXX object CMakeFiles/mailcore.dir/src/common/base64.cpp.o
-#16 0.574 [  5%] Building CXX object CMakeFiles/mailcore.dir/src/common/strings.cpp.o
-#16 0.798 [  7%] Building CXX object CMakeFiles/mailcore.dir/src/common/message.cpp.o
-#16 0.926 [ 10%] Building CXX object CMakeFiles/mailcore.dir/src/common/net.cpp.o
-#16 1.147 [ 13%] Building CXX object CMakeFiles/mailcore.dir/src/common/logger.cpp.o
-#16 1.363 [ 15%] Building CXX object CMakeFiles/mailcore.dir/src/common/config.cpp.o
-#16 1.592 [ 18%] Building CXX object CMakeFiles/mailcore.dir/src/common/spam_filter.cpp.o
-#16 2.060 [ 21%] Building CXX object CMakeFiles/mailcore.dir/src/common/sha256.cpp.o
-#16 2.127 [ 23%] Building CXX object CMakeFiles/mailcore.dir/src/storage/mailbox_storage.cpp.o
-#16 2.274 [ 26%] Building CXX object CMakeFiles/mailcore.dir/src/storage/mailbox_manager.cpp.o
-#16 3.275 [ 28%] Building CXX object CMakeFiles/mailcore.dir/src/protocols/smtp_handler.cpp.o
-#16 3.381 [ 31%] Building CXX object CMakeFiles/mailcore.dir/src/protocols/pop3_handler.cpp.o
-#16 4.150 [ 34%] Building CXX object CMakeFiles/mailcore.dir/src/protocols/imap_handler.cpp.o
-#16 4.235 [ 36%] Building CXX object CMakeFiles/mailcore.dir/src/server/client_session.cpp.o
-#16 4.633 [ 39%] Building CXX object CMakeFiles/mailcore.dir/src/server/mail_server.cpp.o
-#16 5.354 [ 42%] Building CXX object CMakeFiles/mailcore.dir/src/clients/smtp_client.cpp.o
-#16 5.625 [ 44%] Building CXX object CMakeFiles/mailcore.dir/src/clients/pop3_client.cpp.o
-#16 5.645 [ 47%] Building CXX object CMakeFiles/mailcore.dir/src/clients/imap_client.cpp.o
-#16 5.899 [ 50%] Building CXX object CMakeFiles/mailcore.dir/src/clients/display.cpp.o
-#16 6.447 [ 52%] Linking CXX static library libmailcore.a
-#16 6.471 [ 52%] Built target mailcore
-#16 6.481 [ 57%] Building CXX object CMakeFiles/mail_server.dir/src/server/main.cpp.o
-#16 6.481 [ 57%] Building CXX object CMakeFiles/smtp_client.dir/src/clients/smtp_main.cpp.o
-#16 6.919 [ 60%] Linking CXX executable smtp_client
-#16 6.927 [ 63%] Linking CXX executable mail_server
-#16 6.957 [ 63%] Built target smtp_client
-#16 6.967 [ 65%] Built target mail_server
-#16 6.967 [ 65%] Building CXX object CMakeFiles/pop3_client.dir/src/clients/pop3_main.cpp.o
-#16 6.976 [ 68%] Building CXX object CMakeFiles/imap_client.dir/src/clients/imap_main.cpp.o
-#16 7.396 [ 71%] Linking CXX executable pop3_client
-#16 7.432 [ 71%] Built target pop3_client
-#16 7.441 [ 73%] Building CXX object CMakeFiles/mail_benchmark.dir/benchmarks/mail_benchmark.cpp.o
-#16 7.705 [ 76%] Linking CXX executable imap_client
-#16 7.741 [ 76%] Built target imap_client
-#16 7.750 [ 78%] Building CXX object CMakeFiles/spam_eval.dir/benchmarks/spam_eval.cpp.o
-#16 8.158 [ 81%] Linking CXX executable spam_eval
-#16 8.191 [ 81%] Built target spam_eval
-#16 8.200 [ 84%] Building CXX object CMakeFiles/unit_tests.dir/tests/unit/unit_tests.cpp.o
-#16 8.263 [ 86%] Linking CXX executable mail_benchmark
-#16 8.296 [ 86%] Built target mail_benchmark
-#16 8.306 [ 89%] Building CXX object CMakeFiles/integration_tests.dir/tests/integration/integration_tests.cpp.o
-#16 10.11 [ 92%] Linking CXX executable unit_tests
-#16 10.16 [ 92%] Built target unit_tests
-#16 10.17 [ 94%] Building CXX object CMakeFiles/docker_integration_test.dir/tests/integration/docker_integration_test.cpp.o
-#16 10.70 [ 97%] Linking CXX executable docker_integration_test
-#16 10.74 [ 97%] Built target docker_integration_test
-#16 11.70 [100%] Linking CXX executable integration_tests
-#16 11.74 [100%] Built target integration_tests
-#16 11.75 Internal ctest changing into directory: /src/build
-#16 11.75 Test project /src/build
-#16 11.76     Start 1: unit_tests
-#16 11.79 1/3 Test #1: unit_tests .......................   Passed    0.04 sec
-#16 11.79     Start 2: integration_tests
-#16 18.67 2/3 Test #2: integration_tests ................   Passed    6.87 sec
-#16 18.67     Start 3: spam_evaluation
-#16 18.68 3/3 Test #3: spam_evaluation ..................   Passed    0.01 sec
-#16 18.68 
-#16 18.68 100% tests passed, 0 tests failed out of 3
-#16 18.68 
-#16 18.68 Total Test time (real) =   6.93 sec
-#16 DONE 18.7s
+#16 [build 11/11] RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release  && cmake --build build --parallel 2  && ctest --test-dir build --output-on-failure
+#16 0.162 -- The CXX compiler identification is GNU 12.2.0
+#16 0.167 -- Detecting CXX compiler ABI info
+#16 0.214 -- Detecting CXX compiler ABI info - done
+#16 0.218 -- Check for working CXX compiler: /usr/bin/c++ - skipped
+#16 0.219 -- Detecting CXX compile features
+#16 0.219 -- Detecting CXX compile features - done
+#16 0.220 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+#16 0.268 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+#16 0.269 -- Found Threads: TRUE  
+#16 0.272 -- Found OpenSSL: /usr/lib/aarch64-linux-gnu/libcrypto.so (found suitable version "3.0.22", minimum required is "3")  
+#16 0.272 -- Configuring done
+#16 0.285 -- Generating done
+#16 0.286 -- Build files have been written to: /src/build
+#16 0.309 [  2%] Building CXX object CMakeFiles/mailcore.dir/src/common/strings.cpp.o
+#16 0.309 [  4%] Building CXX object CMakeFiles/mailcore.dir/src/common/base64.cpp.o
+#16 0.464 [  7%] Building CXX object CMakeFiles/mailcore.dir/src/common/message.cpp.o
+#16 0.591 [  9%] Building CXX object CMakeFiles/mailcore.dir/src/common/net.cpp.o
+#16 0.893 [ 12%] Building CXX object CMakeFiles/mailcore.dir/src/common/logger.cpp.o
+#16 1.138 [ 14%] Building CXX object CMakeFiles/mailcore.dir/src/common/config.cpp.o
+#16 1.355 [ 17%] Building CXX object CMakeFiles/mailcore.dir/src/common/spam_filter.cpp.o
+#16 1.805 [ 19%] Building CXX object CMakeFiles/mailcore.dir/src/common/sha256.cpp.o
+#16 1.888 [ 21%] Building CXX object CMakeFiles/mailcore.dir/src/common/tls.cpp.o
+#16 2.012 [ 24%] Building CXX object CMakeFiles/mailcore.dir/src/storage/mailbox_storage.cpp.o
+#16 2.286 [ 26%] Building CXX object CMakeFiles/mailcore.dir/src/storage/mailbox_manager.cpp.o
+#16 3.158 [ 29%] Building CXX object CMakeFiles/mailcore.dir/src/protocols/smtp_handler.cpp.o
+#16 3.378 [ 31%] Building CXX object CMakeFiles/mailcore.dir/src/protocols/pop3_handler.cpp.o
+#16 4.210 [ 34%] Building CXX object CMakeFiles/mailcore.dir/src/protocols/imap_handler.cpp.o
+#16 4.214 [ 36%] Building CXX object CMakeFiles/mailcore.dir/src/server/client_session.cpp.o
+#16 4.671 [ 39%] Building CXX object CMakeFiles/mailcore.dir/src/server/mail_server.cpp.o
+#16 6.121 [ 41%] Building CXX object CMakeFiles/mailcore.dir/src/clients/smtp_client.cpp.o
+#16 6.603 [ 43%] Building CXX object CMakeFiles/mailcore.dir/src/clients/pop3_client.cpp.o
+#16 6.757 [ 46%] Building CXX object CMakeFiles/mailcore.dir/src/clients/imap_client.cpp.o
+#16 6.974 [ 48%] Building CXX object CMakeFiles/mailcore.dir/src/clients/display.cpp.o
+#16 8.057 [ 51%] Linking CXX static library libmailcore.a
+#16 8.119 [ 51%] Built target mailcore
+#16 8.159 [ 53%] Building CXX object CMakeFiles/mail_server.dir/src/server/main.cpp.o
+#16 8.161 [ 56%] Building CXX object CMakeFiles/smtp_client.dir/src/clients/smtp_main.cpp.o
+#16 8.805 [ 58%] Linking CXX executable mail_server
+#16 8.805 [ 60%] Linking CXX executable smtp_client
+#16 8.897 [ 60%] Built target smtp_client
+#16 8.897 [ 60%] Built target mail_server
+#16 8.908 [ 63%] Building CXX object CMakeFiles/imap_client.dir/src/clients/imap_main.cpp.o
+#16 8.911 [ 65%] Building CXX object CMakeFiles/pop3_client.dir/src/clients/pop3_main.cpp.o
+#16 9.384 [ 68%] Linking CXX executable pop3_client
+#16 9.436 [ 68%] Built target pop3_client
+#16 9.446 [ 70%] Building CXX object CMakeFiles/wire_tap.dir/tools/wire_tap.cpp.o
+#16 9.665 [ 73%] Linking CXX executable imap_client
+#16 9.709 [ 75%] Linking CXX executable wire_tap
+#16 9.733 [ 75%] Built target imap_client
+#16 9.745 [ 78%] Building CXX object CMakeFiles/mail_benchmark.dir/benchmarks/mail_benchmark.cpp.o
+#16 9.780 [ 78%] Built target wire_tap
+#16 9.790 [ 80%] Building CXX object CMakeFiles/spam_eval.dir/benchmarks/spam_eval.cpp.o
+#16 10.22 [ 82%] Linking CXX executable spam_eval
+#16 10.26 [ 82%] Built target spam_eval
+#16 10.27 [ 85%] Building CXX object CMakeFiles/unit_tests.dir/tests/unit/unit_tests.cpp.o
+#16 10.63 [ 87%] Linking CXX executable mail_benchmark
+#16 10.68 [ 87%] Built target mail_benchmark
+#16 10.70 [ 90%] Building CXX object CMakeFiles/integration_tests.dir/tests/integration/integration_tests.cpp.o
+#16 12.40 [ 92%] Linking CXX executable unit_tests
+#16 12.46 [ 92%] Built target unit_tests
+#16 12.47 [ 95%] Building CXX object CMakeFiles/docker_integration_test.dir/tests/integration/docker_integration_test.cpp.o
+#16 13.04 [ 97%] Linking CXX executable docker_integration_test
+#16 13.10 [ 97%] Built target docker_integration_test
+#16 14.81 [100%] Linking CXX executable integration_tests
+#16 14.87 [100%] Built target integration_tests
+#16 14.89 Internal ctest changing into directory: /src/build
+#16 14.89 Test project /src/build
+#16 14.89     Start 1: unit_tests
+#16 14.94 1/3 Test #1: unit_tests .......................   Passed    0.05 sec
+#16 14.94     Start 2: integration_tests
+#16 23.61 2/3 Test #2: integration_tests ................   Passed    8.67 sec
+#16 23.61     Start 3: spam_evaluation
+#16 23.62 3/3 Test #3: spam_evaluation ..................   Passed    0.01 sec
+#16 23.62 
+#16 23.62 100% tests passed, 0 tests failed out of 3
+#16 23.62 
+#16 23.62 Total Test time (real) =   8.73 sec
+#16 DONE 23.7s
 
-#6 [build  1/10] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
-#6 CACHED
+#17 [runtime 2/4] RUN apt-get update  && apt-get install -y --no-install-recommends libssl3  && rm -rf /var/lib/apt/lists/*
+#17 CACHED
 
-#17 [runtime 2/3] COPY --from=build /src/build/mail_server /src/build/docker_integration_test /usr/local/bin/
-#17 DONE 0.0s
+#18 [runtime 3/4] COPY --from=build /src/build/mail_server /src/build/docker_integration_test /usr/local/bin/
+#18 CACHED
 
-#18 [runtime 3/3] COPY config /app/config
-#18 DONE 0.0s
+#19 [runtime 4/4] COPY config /app/config
+#19 CACHED
 
-#19 exporting to image
-#19 exporting layers 0.1s done
-#19 exporting manifest sha256:38b6227fde70d22a8bb9840b622f64dc6ef6228375ef3e744c5e9ced95631f3f done
-#19 exporting config sha256:760502c231ab6439bcd0e045eb9688ba0a183c475ae71d2f9ac3fa7f1e52c6ec done
-#19 exporting attestation manifest sha256:0e8700bf4ff8294c5062b2a41212ba462d5075641da4ff6dd187ce3693f15963 done
-#19 exporting manifest list sha256:c1e5db19e8cc7f697b7230280a6163506ba614789e80cecdec4a260cd76ce083 done
-#19 naming to docker.io/library/mailsys:latest
-#19 naming to docker.io/library/mailsys:latest done
-#19 unpacking to docker.io/library/mailsys:latest 0.0s done
-#19 DONE 0.1s
+#20 exporting to image
+#20 exporting layers done
+#20 exporting manifest sha256:445ae35395ec37c5a6e686d9c51d1b5615d902263271c8f374b16675528723f7 done
+#20 exporting config sha256:03f32965341f2bea09ccef3a74b1317663b7c75e4ee065d37c403972d82240ea done
+#20 exporting attestation manifest sha256:c7919374f663e613338b5e51c594ca01815fc7499d3b3acb3f9fb9b7740d03bc
+#20 exporting attestation manifest sha256:c7919374f663e613338b5e51c594ca01815fc7499d3b3acb3f9fb9b7740d03bc done
+#20 exporting manifest list sha256:451ab795b9da0c8253c19e67198ab63a24052036711a80885fed35669cbd778c done
+#20 naming to docker.io/library/mailsys:latest done
+#20 unpacking to docker.io/library/mailsys:latest done
+#20 DONE 0.1s
 
-#20 resolving provenance for metadata file
-#20 DONE 0.0s
+#21 resolving provenance for metadata file
+#21 DONE 0.0s
  Image mailsys:latest Built 
 == Starting server container
  Network mailsys_mailnet Creating 
@@ -166,8 +168,8 @@
  Container mailsys-mailserver-1 Started 
 == Phase 1: deliver
  Container mailsys-mailserver-1 Running 
- Container mailsys-tester-run-e953da79ee93 Creating 
- Container mailsys-tester-run-e953da79ee93 Created 
+ Container mailsys-tester-run-f9e2ff73b18f Creating 
+ Container mailsys-tester-run-f9e2ff73b18f Created 
 Phase: deliver (server mailserver)
   [PASS] SMTP normal message accepted
   [PASS] SMTP spam-like message routed to JUNK
@@ -192,8 +194,8 @@ Going to remove mailsys-mailserver-1
  Container mailsys-mailserver-1 Started 
 == Phase 2: verify persistence and consistency
  Container mailsys-mailserver-1 Running 
- Container mailsys-tester-run-4478097669ca Creating 
- Container mailsys-tester-run-4478097669ca Created 
+ Container mailsys-tester-run-a7390dcc3af6 Creating 
+ Container mailsys-tester-run-a7390dcc3af6 Created 
 Phase: verify after container re-creation (server mailserver)
   [PASS] IMAP login
   [PASS] INBOX kept its message
@@ -209,8 +211,8 @@ RESULT: PASS (0 failure(s))
  Container mailsys-mailserver-1 Stopped 
  Container mailsys-mailserver-1 Removing 
  Container mailsys-mailserver-1 Removed 
- Network mailsys_mailnet Removing 
  Volume mailsys_maildata Removing 
+ Network mailsys_mailnet Removing 
  Volume mailsys_maildata Removed 
  Network mailsys_mailnet Removed 
 Docker integration test PASSED

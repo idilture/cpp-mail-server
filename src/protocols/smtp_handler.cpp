@@ -60,6 +60,13 @@ void SMTPHandler::resetTransaction() {
     if (state_ != SMTPState::Connected) state_ = SMTPState::Greeted;
 }
 
+void SMTPHandler::onTlsStarted() {
+    ProtocolHandler::onTlsStarted();
+    state_ = SMTPState::Connected;
+    clientName_.clear();
+    resetTransaction();
+}
+
 ProtocolHandler::Reply SMTPHandler::handleCommand(const std::string& line) {
     if (state_ == SMTPState::Data) return handleDataLine(line);
 
@@ -74,10 +81,15 @@ ProtocolHandler::Reply SMTPHandler::handleCommand(const std::string& line) {
         state_ = SMTPState::Greeted;
         resetTransaction();
         clientName_ = arg;
-        if (verb == "EHLO")
-            return {"250-" + ctx_.config.domain + " Hello " + arg + "\r\n250 SIZE " +
-                        std::to_string(ctx_.config.maxMessageBytes) + "\r\n",
-                    false};
+        if (verb == "EHLO") {
+            std::vector<std::string> lines = {ctx_.config.domain + " Hello " + arg,
+                                              "SIZE " + std::to_string(ctx_.config.maxMessageBytes)};
+            if (ctx_.tls && !tlsActive_) lines.push_back("STARTTLS");
+            std::string out;
+            for (size_t i = 0; i < lines.size(); ++i)
+                out += std::string(i + 1 < lines.size() ? "250-" : "250 ") + lines[i] + "\r\n";
+            return {out, false};
+        }
         return {reply(250, ctx_.config.domain + " Hello " + arg), false};
     }
     if (verb == "QUIT") {
@@ -85,6 +97,16 @@ ProtocolHandler::Reply SMTPHandler::handleCommand(const std::string& line) {
         return {reply(221, "2.0.0 " + ctx_.config.domain + " closing connection"), true};
     }
     if (verb == "NOOP") return {reply(250, "2.0.0 OK"), false};
+    if (verb == "STARTTLS") {
+        if (!arg.empty()) return {reply(501, "5.5.4 Syntax: STARTTLS (no arguments)"), false};
+        if (tlsActive_) return {reply(503, "5.5.1 TLS already active"), false};
+        if (!ctx_.tls) return {reply(454, "4.7.0 TLS not available"), false};
+        if (state_ != SMTPState::Greeted)
+            return {reply(503, state_ == SMTPState::Connected ? "5.5.1 Send EHLO first"
+                                                              : "5.5.1 Finish the current transaction first"),
+                    false};
+        return {reply(220, "2.0.0 Ready to start TLS"), false, true};
+    }
     if (verb == "RSET") {
         resetTransaction();
         return {reply(250, "2.0.0 Reset OK"), false};
@@ -92,6 +114,8 @@ ProtocolHandler::Reply SMTPHandler::handleCommand(const std::string& line) {
     if (verb == "MAIL") {
         if (state_ == SMTPState::Connected) return {reply(503, "5.5.1 Send HELO/EHLO first"), false};
         if (state_ != SMTPState::Greeted) return {reply(503, "5.5.1 Nested MAIL command"), false};
+        if (ctx_.config.requireTls && !tlsActive_)
+            return {reply(530, "5.7.0 Must issue a STARTTLS command first"), false};
         if (!startsWithNoCase(arg, "FROM:")) return {reply(501, "5.5.4 Syntax: MAIL FROM:<address>"), false};
         std::string from = parsePath(arg.substr(5));
         if (from.empty()) return {reply(501, "5.1.7 Invalid sender address"), false};
@@ -125,7 +149,7 @@ ProtocolHandler::Reply SMTPHandler::handleCommand(const std::string& line) {
         overflow_ = false;
         return {reply(354, "End data with <CR><LF>.<CR><LF>"), false};
     }
-    if (verb == "VRFY" || verb == "EXPN" || verb == "AUTH" || verb == "STARTTLS" || verb == "TURN")
+    if (verb == "VRFY" || verb == "EXPN" || verb == "AUTH" || verb == "TURN")
         return {reply(502, "5.5.1 Command not implemented"), false};
     return {reply(500, "5.5.2 Unknown command '" + verb.substr(0, 20) + "'"), false};
 }

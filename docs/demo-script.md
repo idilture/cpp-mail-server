@@ -22,12 +22,13 @@ the whole demo.
 | 9 | T2 | `./build/imap_client --user test1 --pass test1 select:INBOX unseen:1 seen:1 move:1:JUNK folders` | STORE ±FLAGS (\Seen), MOVE → EXPUNGE |
 | 9b | T2 | `./build/imap_client --user test1 --pass test1 select:INBOX search:unseen search:from:test@mail.local search:subject:project` | IMAP SEARCH: server filters by flag, sender, subject and returns sequence numbers |
 | 9c | T3+T2 | T3: `./build/imap_client --user test1 --pass test1 select:INBOX idle:120`; then in T2 send a mail with `smtp_client` | IMAP IDLE: the mail appears in T3 at once without any command (server push via `poll()` + pipe) |
+| 9d | T3+T2 | T3: `./build/wire_tap --listen 2626 --to 2110`; T2: `./build/pop3_client --port 2626 --user test1 --pass test1 retr:1 quit`, then the same with `--tls` | STARTTLS: without TLS, `PASS test1` and the whole mail are readable on the wire; with TLS only ciphertext after `STLS`. Optional: `sudo tcpdump -i lo0 -A 'tcp port 2110'` shows the same |
 | 10 | T2+T3 | run `pop3_client` interactive (no actions) in T3 and `imap_client` in T2 at the same time; or `./build/integration_tests concurrent` | Per-mailbox mutex; one mailbox locked at a time; I/O outside the lock |
 | 11 | T1 | Ctrl+C, start `./build/mail_server` again, then `imap_client ... folders` | Persistence: folders, flags, scores, attachments survive restart |
 | 12 | — | open `results/benchmark_summary.csv`, `results/spam_evaluation.txt` (or report charts) | Recorded results with limitations (loopback, small synthetic dataset) |
 
 ## Backup demo (if time is short)
-`ctest --test-dir build --output-on-failure` (50 tests in ~8 s) and show
+`ctest --test-dir build --output-on-failure` (57 tests in ~8 s) and show
 `results/` (previously recorded evidence, clearly labelled as such).
 
 ## Recovery

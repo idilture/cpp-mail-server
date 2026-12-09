@@ -10,6 +10,14 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 find_package(Threads REQUIRED)
+if(APPLE AND NOT OPENSSL_ROOT_DIR)
+  foreach(dir /opt/homebrew/opt/openssl@3 /usr/local/opt/openssl@3)
+    if(EXISTS ${dir})
+      set(OPENSSL_ROOT_DIR ${dir})
+    endif()
+  endforeach()
+endif()
+find_package(OpenSSL 3 REQUIRED)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -24,6 +32,7 @@ add_library(mailcore STATIC
   src/common/config.cpp
   src/common/spam_filter.cpp
   src/common/sha256.cpp
+  src/common/tls.cpp
   src/storage/mailbox_storage.cpp
   src/storage/mailbox_manager.cpp
   src/protocols/smtp_handler.cpp
@@ -37,7 +46,7 @@ add_library(mailcore STATIC
   src/clients/display.cpp
 )
 target_include_directories(mailcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(mailcore PUBLIC Threads::Threads)
+target_link_libraries(mailcore PUBLIC Threads::Threads OpenSSL::SSL OpenSSL::Crypto)
 
 add_executable(mail_server src/server/main.cpp)
 target_link_libraries(mail_server PRIVATE mailcore)
@@ -50,6 +59,9 @@ target_link_libraries(pop3_client PRIVATE mailcore)
 
 add_executable(imap_client src/clients/imap_main.cpp)
 target_link_libraries(imap_client PRIVATE mailcore)
+
+add_executable(wire_tap tools/wire_tap.cpp)
+target_link_libraries(wire_tap PRIVATE mailcore)
 
 add_executable(mail_benchmark benchmarks/mail_benchmark.cpp)
 target_link_libraries(mail_benchmark PRIVATE mailcore)

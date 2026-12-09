@@ -9,6 +9,8 @@ logs/
 !results/*.log
 *.tmp*
 demo-saved/
+# Generated test certificate and private key
+config/tls/
 # LaTeX intermediates
 report/*.aux
 report/*.out

@@ -5,6 +5,8 @@
 #include <string>
 
 namespace mail {
+class TlsChannel;
+
 class Socket {
 public:
     Socket() = default;
@@ -47,12 +49,15 @@ public:
 
     ReadStatus readExact(size_t n, std::string& out);
 
-    size_t buffered() const { return buffer_.size() - pos_; }
+    size_t buffered() const;
+    size_t discardBuffered();
+    void useTls(TlsChannel* tls) { tls_ = tls; }
 
 private:
     ReadStatus fill();
 
     int fd_;
+    TlsChannel* tls_ = nullptr;
     size_t maxLine_;
     std::string buffer_;
     size_t pos_ = 0;

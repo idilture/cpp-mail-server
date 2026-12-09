@@ -13,7 +13,7 @@
 namespace {
 void usage() {
     std::cout << "Usage: imap_client --user NAME [--pass PASSWORD] [--host 127.0.0.1] [--port 2143]\n"
-                 "                   [--save-dir DIR] [--quiet] [ACTION ...]\n"
+                 "                   [--tls [--ca config/tls/server.crt]] [--save-dir DIR] [--quiet] [ACTION ...]\n"
                  "Actions (executed in order):\n"
                  "  folders            LIST + STATUS of INBOX, SENT, JUNK, TRASH\n"
                  "  select:FOLDER      SELECT a folder\n"
@@ -142,7 +142,7 @@ struct Runner {
 }
 
 int main(int argc, char** argv) {
-    mail::CliArgs args = mail::parseCliArgs(argc, argv, {"--quiet", "--help"});
+    mail::CliArgs args = mail::parseCliArgs(argc, argv, {"--quiet", "--help", "--tls"});
     if (args.has("--help") || !args.has("--user")) {
         usage();
         return args.has("--help") ? 0 : 1;
@@ -154,6 +154,10 @@ int main(int argc, char** argv) {
     std::string error;
     if (!client.connect(args.get("--host", "127.0.0.1"), static_cast<uint16_t>(std::stoi(args.get("--port", "2143"))),
                         error)) {
+        std::cerr << "error: " << error << "\n";
+        return 1;
+    }
+    if (args.has("--tls") && !client.startTls(args.get("--ca", "config/tls/server.crt"), error)) {
         std::cerr << "error: " << error << "\n";
         return 1;
     }

@@ -49,12 +49,31 @@ POP3Handler::Entry* POP3Handler::entryFor(const std::string& arg, std::string& e
     return &e;
 }
 
+void POP3Handler::onTlsStarted() {
+    ProtocolHandler::onTlsStarted();
+    pendingUser_.clear();
+}
+
 ProtocolHandler::Reply POP3Handler::handleCommand(const std::string& line) {
     std::string trimmed = trim(line);
     std::string verb = toUpper(trimmed.substr(0, trimmed.find(' ')));
     std::string arg = trimmed.find(' ') == std::string::npos ? "" : trim(trimmed.substr(trimmed.find(' ') + 1));
 
+    if (verb == "CAPA") {
+        std::string out = ok("capability list follows") + "USER\r\nUIDL\r\n";
+        if (state_ == State::Authorization && ctx_.tls && !tlsActive_) out += "STLS\r\n";
+        return {out + ".\r\n", false};
+    }
+    if (verb == "STLS") {
+        if (state_ != State::Authorization) return {err("STLS is only allowed before login"), false};
+        if (tlsActive_) return {err("TLS already active"), false};
+        if (!ctx_.tls) return {err("TLS not available"), false};
+        return {ok("begin TLS negotiation"), false, true};
+    }
+
     if (state_ == State::Authorization) {
+        if ((verb == "USER" || verb == "PASS") && ctx_.config.requireTls && !tlsActive_)
+            return {err("TLS required, send STLS first"), false};
         if (verb == "USER") {
             if (arg.empty()) return {err("syntax: USER name"), false};
             pendingUser_ = toLower(arg);

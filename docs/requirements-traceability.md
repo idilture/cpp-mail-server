@@ -24,7 +24,7 @@ Proposal requirement → implementation → verification. Status values: **Done*
 | R16 | Attachments: MIME-like format, Base64 | `composeMessage`, `parseMessage`, `base64.cpp` | `base64_*`, `mime_round_trip_...`, `attachment_integrity_end_to_end` | Done |
 | R17 | Message states (read/unread) | `isRead`, `STORE`, `RETR`/`FETCH BODY` set read | `imap_login_list_select_fetch_store_move`, `pop3_list_and_retrieve_marks_read` | Done |
 | R18 | Logging | `Logger` (`MAIL_LOG`), passwords masked | log output in `results/test_report.txt` | Done |
-| R19 | Functional tests: invalid commands, persistence, concurrency, spam routing, attachment integrity | `tests/unit`, `tests/integration` (50 tests) | `results/test_report.txt` | Done |
+| R19 | Functional tests: invalid commands, persistence, concurrency, spam routing, attachment integrity | `tests/unit`, `tests/integration` (57 tests) | `results/test_report.txt` | Done |
 | R20 | CMake build; Docker only for build/test; server runs without Docker | `CMakeLists.txt`, `docker/` | native runs in all tests/benchmarks | Done |
 | R21 | Docker integration tests: client-server, mailbox consistency, persistence after restart | `docker/compose.yaml`, `scripts/docker_integration.sh`, `docker_integration_test.cpp` | `results/docker_integration.log` | Done |
 | R22 | Message sizes 1 KB, 10 KB, 100 KB, 1 MB | `mail_benchmark --sizes` | `results/benchmark_summary.csv` | Done |
@@ -38,6 +38,11 @@ Proposal requirement → implementation → verification. Status values: **Done*
 `NOOP` resynchronisation (IMAP); connection limit; idle timeout; maximum line and
 message size; rollback of partially stored deliveries; rule breakdown stored with
 each message; IMAP `SEARCH` (`imap_search_by_flag_sender_and_subject`);
+STARTTLS/STLS with OpenSSL, certificate checking and `require_tls` — the proposal's
+"future work: TLS" (`smtp_starttls_encrypts_and_restarts_the_session`, `pop3_stls_and_capa`,
+`imap_starttls_then_login_and_idle_over_tls`, `starttls_discards_commands_injected_before_the_handshake`,
+`require_tls_blocks_plain_text_logins`, `tls_client_rejects_untrusted_certificate_and_server_without_tls`,
+`tls_certificate_is_created_and_loaded`), `wire_tap` demo tool;
 IMAP `IDLE` push notifications (`imap_idle_pushes_new_mail_without_polling`,
 `imap_idle_reports_flags_and_pop3_deletions`, `imap_idle_needs_done_to_finish`);
 salted SHA-256 password hashes (`sha256_known_vectors`,

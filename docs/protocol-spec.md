@@ -16,11 +16,27 @@ or compatible with commercial mail clients.
 | Max message size | `max_message_bytes` (default 8 MiB). Larger → `552` after the end marker |
 | Idle timeout | `idle_timeout_seconds` (default 300) → protocol-specific error, close |
 | Max sessions | `max_connections` (default 64). Extra connections receive a busy reply and are closed |
+| TLS | STARTTLS upgrade on all three ports when `tls_cert_file`/`tls_key_file` exist (OpenSSL, TLS 1.2 minimum). `require_tls = true` refuses logins and `MAIL` before the upgrade |
 
 TCP is a byte stream: the server buffers received bytes and extracts complete
 lines, so one command may arrive in several segments and several (pipelined)
 commands may arrive in one segment. Replies are written with a loop until all
 bytes are sent. A partial last line before EOF is discarded.
+
+**STARTTLS sequence (same idea in all three protocols).** The client asks for TLS
+(`STARTTLS` / `STLS`), the server answers positively in plain text, then both sides
+run the TLS handshake on the same TCP connection and continue with the same line
+protocol inside TLS. The server:
+
+1. discards any bytes the client sent after the STARTTLS command and before the
+   handshake (they were not protected, so they must not be executed);
+2. resets the session: SMTP goes back to *Connected* (a new `EHLO` is required),
+   POP3 forgets a pending `USER`, IMAP stays *Not authenticated*;
+3. stops advertising STARTTLS and refuses a second STARTTLS.
+
+Clients (`--tls`) trust only the certificate given with `--ca` (default
+`config/tls/server.crt`) and check that it was issued for the host they connect
+to (`localhost` / `127.0.0.1` in the test certificate).
 
 ## 2. SMTP-like submission (port 2525)
 
@@ -35,15 +51,16 @@ RSET: any (except Data) --> Greeted (or stays Connected)     QUIT: any --> close
 ### Commands
 | Command | Valid in | Success | Errors |
 |---|---|---|---|
-| `HELO <name>` / `EHLO <name>` | any | `250` (EHLO: multi-line, `SIZE`) | `501` missing argument |
-| `MAIL FROM:<addr>` | Greeted | `250` | `503` before HELO or nested; `501` syntax/invalid address |
+| `HELO <name>` / `EHLO <name>` | any | `250` (EHLO: multi-line, `SIZE`, `STARTTLS` while available) | `501` missing argument |
+| `STARTTLS` | Greeted | `220 2.0.0 Ready to start TLS`, then handshake; state → Connected | `501` with arguments; `503` before EHLO, during a transaction or when TLS is active; `454` TLS not configured |
+| `MAIL FROM:<addr>` | Greeted | `250` | `503` before HELO or nested; `501` syntax/invalid address; `530` if `require_tls` and not encrypted |
 | `RCPT TO:<addr>` | MailFrom, RcptTo | `250` | `503` without MAIL; `501` syntax; `550` unknown user or foreign domain (no relaying); `452` too many recipients |
 | `DATA` | RcptTo | `354` | `503` without RCPT; `501` if arguments are given |
 | message lines + `.` | Data | `250 2.0.0 OK queued as <delivery-id> (spam score S/T -> FOLDER)` | `552` too large; `554` validation failed; `451` storage error |
 | `RSET` | any | `250` | — |
 | `NOOP` | any | `250` | — |
 | `QUIT` | any | `221`, close | — |
-| `VRFY`, `EXPN`, `AUTH`, `STARTTLS`, `TURN` | — | — | `502` not implemented |
+| `VRFY`, `EXPN`, `AUTH`, `TURN` | — | — | `502` not implemented |
 | anything else | — | — | `500` |
 
 * Envelope vs. headers: `MAIL FROM`/`RCPT TO` (envelope) decide delivery; the
@@ -69,7 +86,8 @@ RSET: any (except Data) --> Greeted (or stays Connected)     QUIT: any --> close
 
 | State | Commands |
 |---|---|
-| AUTHORIZATION | `USER name`, `PASS password`, `QUIT` |
+| any | `CAPA` → `USER`, `UIDL`, and `STLS` while it is available |
+| AUTHORIZATION | `STLS` (→ `+OK begin TLS negotiation`, then handshake), `USER name`, `PASS password`, `QUIT` |
 | TRANSACTION | `STAT`, `LIST [n]`, `UIDL [n]`, `RETR n`, `DELE n`, `RSET`, `NOOP`, `QUIT` |
 | UPDATE | entered by `QUIT` in TRANSACTION |
 
@@ -79,6 +97,7 @@ RSET: any (except Data) --> Greeted (or stays Connected)     QUIT: any --> close
   `1..n` are session-local and fixed for the session; `UIDL` shows the stable
   internal id.
 * Three failed logins close the connection. Commands before login → `-ERR`.
+  With `require_tls`, `USER`/`PASS` before `STLS` → `-ERR TLS required`.
 * `RETR` marks the message as read (visible via IMAP). If the message was moved
   out of `INBOX` by another session, `RETR` returns `-ERR`.
 * **Project-specific deletion:** `DELE n` only marks the message in this session
@@ -101,7 +120,8 @@ and `\\` escapes). Responses: zero or more untagged `* ...` lines, then
 | Command | State | Response |
 |---|---|---|
 | `CAPABILITY`, `NOOP`, `LOGOUT` | any | `NOOP` in Selected re-synchronises and reports `* n EXISTS`; `LOGOUT` → `* BYE` |
-| `LOGIN user password` | not authenticated | `OK` / `NO [AUTHENTICATIONFAILED]` |
+| `STARTTLS` | not authenticated | `OK Begin TLS negotiation now`, then handshake; `NO` if TLS is not configured, `BAD` if already active or after LOGIN |
+| `LOGIN user password` | not authenticated | `OK` / `NO [AUTHENTICATIONFAILED]`; `NO [PRIVACYREQUIRED]` if `require_tls` and not encrypted (CAPABILITY then shows `LOGINDISABLED`) |
 | `LIST [ref pattern]` | authenticated | `* LIST () "/" INBOX` … for the four folders |
 | `STATUS folder` | authenticated | `* STATUS F (MESSAGES n UNSEEN u)` |
 | `SELECT folder` | authenticated | `* FLAGS (\Seen)`, `* n EXISTS`, `* OK [UNSEEN u]`, `OK [READ-WRITE]` |

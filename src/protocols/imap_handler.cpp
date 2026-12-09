@@ -134,8 +134,18 @@ ProtocolHandler::Reply IMAPHandler::handleCommand(const std::string& line) {
         return tag + " " + status + " " + text + "\r\n";
     };
 
-    if (command == "CAPABILITY")
-        return {"* CAPABILITY IMAP4rev2-SUBSET MOVE SEARCH IDLE\r\n" + tagged("OK", "CAPABILITY completed"), false};
+    if (command == "CAPABILITY") {
+        std::string caps = "IMAP4rev2-SUBSET MOVE SEARCH IDLE";
+        if (state_ == State::NotAuthenticated && ctx_.tls && !tlsActive_) caps += " STARTTLS";
+        if (ctx_.config.requireTls && !tlsActive_) caps += " LOGINDISABLED";
+        return {"* CAPABILITY " + caps + "\r\n" + tagged("OK", "CAPABILITY completed"), false};
+    }
+    if (command == "STARTTLS") {
+        if (state_ != State::NotAuthenticated) return {tagged("BAD", "STARTTLS is only allowed before LOGIN"), false};
+        if (tlsActive_) return {tagged("BAD", "TLS already active"), false};
+        if (!ctx_.tls) return {tagged("NO", "TLS not available"), false};
+        return {tagged("OK", "Begin TLS negotiation now"), false, true};
+    }
     if (command == "LOGOUT") return {"* BYE IMAP-like server logging out\r\n" + tagged("OK", "LOGOUT completed"), true};
     if (command == "NOOP") {
         if (state_ != State::Selected) return {tagged("OK", "NOOP completed"), false};
@@ -146,6 +156,8 @@ ProtocolHandler::Reply IMAPHandler::handleCommand(const std::string& line) {
     if (command == "LOGIN") {
         if (state_ != State::NotAuthenticated) return {tagged("BAD", "already authenticated"), false};
         if (args.size() != 2) return {tagged("BAD", "syntax: LOGIN user password"), false};
+        if (ctx_.config.requireTls && !tlsActive_)
+            return {tagged("NO", "[PRIVACYREQUIRED] use STARTTLS before LOGIN"), false};
         std::string user = toLower(args[0]);
         if (!isValidUsername(user) || !ctx_.accounts.authenticate(user, args[1])) {
             MAIL_LOG(Warn, "IMAP", "session " << sessionId_ << ": failed login for '" << user << "'");

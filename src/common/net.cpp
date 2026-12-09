@@ -1,5 +1,7 @@
 #include "mail/net.hpp"
 
+#include "mail/tls.hpp"
+
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -161,10 +163,27 @@ const char* toString(ReadStatus status) {
 
 LineReader::LineReader(int fd, size_t maxLineLength) : fd_(fd), maxLine_(maxLineLength) {}
 
+size_t LineReader::buffered() const { return buffer_.size() - pos_ + (tls_ ? tls_->pending() : 0); }
+
+size_t LineReader::discardBuffered() {
+    size_t dropped = buffer_.size() - pos_;
+    buffer_.clear();
+    pos_ = 0;
+    return dropped;
+}
+
 ReadStatus LineReader::fill() {
     char chunk[16384];
     for (;;) {
-        ssize_t n = ::recv(fd_, chunk, sizeof chunk, 0);
+        ssize_t n;
+        if (tls_) {
+            size_t got = 0;
+            ReadStatus st = tls_->read(chunk, sizeof chunk, got);
+            if (st != ReadStatus::Ok) return st;
+            n = static_cast<ssize_t>(got);
+        } else {
+            n = ::recv(fd_, chunk, sizeof chunk, 0);
+        }
         if (n > 0) {
             if (pos_ > 0 && pos_ * 2 >= buffer_.size()) {
                 buffer_.erase(0, pos_);

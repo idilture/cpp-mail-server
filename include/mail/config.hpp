@@ -21,6 +21,9 @@ struct ServerConfig {
     size_t maxLineBytes = 8192;
     size_t maxRecipients = 50;
     int idleTimeoutSeconds = 300;
+    std::string tlsCertFile;
+    std::string tlsKeyFile;
+    bool requireTls = false;
     std::string logLevel = "info";
     std::string logFile;
     SpamConfig spam;

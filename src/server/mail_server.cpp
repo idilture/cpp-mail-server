@@ -5,6 +5,7 @@
 #include <sys/socket.h>
 
 #include <cerrno>
+#include <filesystem>
 
 #include "mail/logger.hpp"
 
@@ -37,7 +38,18 @@ bool MailServer::start(std::string& error) {
     spamFilter_ = std::make_unique<SpamFilter>(config_.spam);
     mailboxes_ = std::make_unique<MailboxManager>(config_.dataDir, accounts_.users());
     if (!mailboxes_->load(error)) return false;
-    context_ = std::make_unique<ServerContext>(ServerContext{config_, *mailboxes_, accounts_, *spamFilter_});
+    if (!config_.tlsCertFile.empty() && std::filesystem::exists(config_.tlsCertFile)) {
+        tls_ = TlsContext::forServer(config_.tlsCertFile, config_.tlsKeyFile, error);
+        if (!tls_) return false;
+    } else if (!config_.tlsCertFile.empty()) {
+        MAIL_LOG(Warn, "SERVER", "TLS disabled: " << config_.tlsCertFile
+                                                  << " not found (create it with 'mail_server --make-cert')");
+    }
+    if (config_.requireTls && !tls_) {
+        error = "require_tls is set but no TLS certificate is configured";
+        return false;
+    }
+    context_ = std::make_unique<ServerContext>(ServerContext{config_, *mailboxes_, accounts_, *spamFilter_, tls_.get()});
 
     const uint16_t wanted[3] = {config_.smtpPort, config_.pop3Port, config_.imapPort};
     for (int i = 0; i < 3; ++i) {
@@ -54,7 +66,8 @@ bool MailServer::start(std::string& error) {
     for (int i = 0; i < 3; ++i) acceptThreads_[i] = std::thread(&MailServer::acceptClients, this, static_cast<Protocol>(i));
     MAIL_LOG(Info, "SERVER", "listening on " << config_.bindAddress << ": SMTP " << ports_[0] << ", POP3 " << ports_[1]
                                              << ", IMAP " << ports_[2] << " (domain " << config_.domain
-                                             << ", max " << config_.maxConnections << " sessions)");
+                                             << ", max " << config_.maxConnections << " sessions, STARTTLS "
+                                             << (tls_ ? "on" : "off") << ")");
     return true;
 }
 
@@ -102,7 +115,7 @@ void MailServer::acceptClients(Protocol protocol) {
         ++active_;
         std::unique_ptr<ProtocolHandler> handler = makeHandler(protocol, sessionId);
         slot->thread = std::thread([this, slot, sessionId, peer, h = std::move(handler)]() mutable {
-            ClientSession session(slot->socket.fd(), std::move(h), config_, sessionId, peer);
+            ClientSession session(slot->socket.fd(), std::move(h), config_, sessionId, peer, tls_.get());
             session.processCommands();
             --active_;
             slot->finished = true;

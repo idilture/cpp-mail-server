@@ -13,6 +13,7 @@
 #include "mail/spam_filter.hpp"
 #include "mail/storage.hpp"
 #include "mail/strings.hpp"
+#include "mail/tls.hpp"
 #include "test_support.hpp"
 
 using namespace mail;
@@ -424,3 +425,22 @@ TEST(usernames_addresses_and_filenames_are_sanitised) {
 }
 
 int main(int argc, char** argv) { return testing::runAll(argc, argv); }
+
+TEST(tls_certificate_is_created_and_loaded) {
+    testing::TempDir dir;
+    std::string cert = (dir.path() / "tls" / "server.crt").string();
+    std::string key = (dir.path() / "tls" / "server.key").string();
+    std::string error;
+    CHECK(createSelfSignedCertificate(cert, key, "mail.local", error));
+    CHECK_EQ(static_cast<int>(std::filesystem::status(key).permissions() & std::filesystem::perms::all),
+             static_cast<int>(std::filesystem::perms::owner_read | std::filesystem::perms::owner_write));
+    CHECK(TlsContext::forServer(cert, key, error) != nullptr);
+    CHECK(TlsContext::forClient(cert, error) != nullptr);
+
+    std::string otherCert = (dir.path() / "b.crt").string();
+    std::string otherKey = (dir.path() / "b.key").string();
+    CHECK(createSelfSignedCertificate(otherCert, otherKey, "other", error));
+    CHECK(TlsContext::forServer(cert, otherKey, error) == nullptr);
+    CHECK_CONTAINS(error, "mismatch");
+    CHECK(TlsContext::forServer((dir.path() / "missing.crt").string(), key, error) == nullptr);
+}

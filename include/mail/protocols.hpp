@@ -11,11 +11,14 @@
 #include "mail/storage.hpp"
 
 namespace mail {
+class TlsContext;
+
 struct ServerContext {
     const ServerConfig& config;
     MailboxManager& mailboxes;
     const AccountStore& accounts;
     const SpamFilter& spamFilter;
+    const TlsContext* tls = nullptr;
 };
 
 class ProtocolHandler {
@@ -23,6 +26,7 @@ public:
     struct Reply {
         std::string text;
         bool close = false;
+        bool startTls = false;
     };
     virtual ~ProtocolHandler() = default;
     virtual const char* name() const = 0;
@@ -37,6 +41,12 @@ public:
 
     virtual int pushFd() const { return -1; }
     virtual std::string pushUpdates() { return {}; }
+
+    virtual void onTlsStarted() { tlsActive_ = true; }
+    bool tlsActive() const { return tlsActive_; }
+
+protected:
+    bool tlsActive_ = false;
 };
 
 class SMTPHandler : public ProtocolHandler {
@@ -50,6 +60,7 @@ public:
     std::string fatalReply(const std::string& reason) override;
     void onDisconnect() override;
     std::string loggable(const std::string& line) const override;
+    void onTlsStarted() override;
     SMTPState state() const { return state_; }
 
 private:
@@ -78,6 +89,7 @@ public:
     std::string fatalReply(const std::string& reason) override;
     void onDisconnect() override;
     std::string loggable(const std::string& line) const override;
+    void onTlsStarted() override;
 
 private:
     struct Entry {

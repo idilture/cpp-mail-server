@@ -14,6 +14,15 @@ bool Pop3Client::connect(const std::string& host, uint16_t port, std::string& er
     return true;
 }
 
+bool Pop3Client::startTls(const std::string& caFile, std::string& error) {
+    Pop3Reply r = command("STLS");
+    if (!r.ok) {
+        error = "STLS refused: " + r.text;
+        return false;
+    }
+    return conn_.startTls(caFile, error);
+}
+
 Pop3Reply Pop3Client::command(const std::string& line, bool multiline) {
     Pop3Reply reply;
     if (startsWithNoCase(line, "PASS ")) {

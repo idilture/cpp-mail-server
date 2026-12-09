@@ -9,6 +9,7 @@
 #include "mail/message.hpp"
 #include "mail/server.hpp"
 #include "mail/strings.hpp"
+#include "mail/tls.hpp"
 #include "test_support.hpp"
 
 using namespace mail;
@@ -16,9 +17,26 @@ using namespace mail;
 namespace {
 const char* kHost = "127.0.0.1";
 
+enum class Tls { Off, On, Required };
+
+const testing::TempDir& certDir() {
+    static testing::TempDir dir;
+    static bool created = [] {
+        std::string error;
+        if (!createSelfSignedCertificate((dir.path() / "server.crt").string(), (dir.path() / "server.key").string(),
+                                         "mail.local", error))
+            testing::fail(__FILE__, __LINE__, "certificate: " + error);
+        return true;
+    }();
+    (void)created;
+    return dir;
+}
+
+std::string caFile() { return (certDir().path() / "server.crt").string(); }
+
 class TestServer {
 public:
-    explicit TestServer(size_t maxMessageBytes = 8 * 1024 * 1024, size_t maxConnections = 64) {
+    explicit TestServer(size_t maxMessageBytes = 8 * 1024 * 1024, size_t maxConnections = 64, Tls tls = Tls::On) {
         std::ofstream(dir_.path() / "accounts.conf") << makeAccountLine("test", "test") << "\n"
                                                      << makeAccountLine("test1", "test1") << "\n"
                                                      << makeAccountLine("test2", "test2") << "\n";
@@ -29,6 +47,11 @@ public:
         config_.maxMessageBytes = maxMessageBytes;
         config_.maxConnections = maxConnections;
         config_.idleTimeoutSeconds = 30;
+        if (tls != Tls::Off) {
+            config_.tlsCertFile = (certDir().path() / "server.crt").string();
+            config_.tlsKeyFile = (certDir().path() / "server.key").string();
+        }
+        config_.requireTls = tls == Tls::Required;
         start();
     }
     void start() {
@@ -552,6 +575,152 @@ TEST(imap_idle_needs_done_to_finish) {
     CHECK(raw.sendLine("d NOOP"));
     do CHECK(raw.readLine(line)); while (line.rfind("d ", 0) != 0);
     CHECK_CONTAINS(line, "d OK");
+}
+
+TEST(smtp_starttls_encrypts_and_restarts_the_session) {
+    TestServer ts;
+    SmtpClient early;
+    std::string error;
+    CHECK(early.connect(kHost, ts.smtp(), error));
+    CHECK_EQ(early.command("STARTTLS").code, 503);
+    early.close();
+
+    SmtpClient c;
+    CHECK(c.connect(kHost, ts.smtp(), error));
+    SmtpReply ehlo = c.ehlo("test.local");
+    CHECK_CONTAINS(ehlo.text, "STARTTLS");
+    CHECK_EQ(c.command("STARTTLS extra").code, 501);
+    CHECK(c.startTls(caFile(), error));
+
+    CHECK_EQ(c.command("MAIL FROM:<test@mail.local>").code, 503);
+    ehlo = c.ehlo("test.local");
+    CHECK_EQ(ehlo.code, 250);
+    CHECK(ehlo.text.find("STARTTLS") == std::string::npos);
+    CHECK_EQ(c.command("STARTTLS").code, 503);
+
+    OutgoingMessage m;
+    m.from = "test@mail.local";
+    m.to = {"test1@mail.local"};
+    m.subject = "Over TLS";
+    m.body = "encrypted on the wire";
+    m.attachments = {Attachment{"data.bin", "application/octet-stream", binaryPayload(70000)}};
+    SmtpReply r = c.sendMail(m.from, m.to, composeMessage(m));
+    CHECK_EQ(r.code, 250);
+    c.quit();
+    CHECK_EQ(folderCount(ts, "test1", "INBOX"), static_cast<size_t>(1));
+}
+
+TEST(pop3_stls_and_capa) {
+    TestServer ts;
+    Pop3Client c;
+    std::string error;
+    CHECK(c.connect(kHost, ts.pop3(), error));
+    Pop3Reply capa = c.command("CAPA", true);
+    CHECK(capa.ok);
+    CHECK_CONTAINS(capa.data, "STLS");
+    CHECK(c.startTls(caFile(), error));
+    capa = c.command("CAPA", true);
+    CHECK(capa.data.find("STLS") == std::string::npos);
+    CHECK(!c.command("STLS").ok);
+    CHECK(c.login("test1", "test1").ok);
+    CHECK_CONTAINS(c.command("STLS").text, "only allowed before login");
+    CHECK(c.quit().ok);
+}
+
+TEST(imap_starttls_then_login_and_idle_over_tls) {
+    TestServer ts;
+    ImapClient c;
+    std::string error;
+    CHECK(c.connect(kHost, ts.imap(), error));
+    CHECK_CONTAINS(c.command("CAPABILITY").untagged[0], "STARTTLS");
+    CHECK(c.startTls(caFile(), error));
+    CHECK(c.command("CAPABILITY").untagged[0].find("STARTTLS") == std::string::npos);
+    CHECK_EQ(c.command("STARTTLS").status, std::string("BAD"));
+    CHECK(c.login("test1", "test1").ok());
+    CHECK(c.select("INBOX").ok());
+    CHECK(c.startIdle());
+    send(ts, "test@mail.local", {"test1@mail.local"}, "Pushed over TLS", "x");
+    std::vector<std::string> updates;
+    CHECK(c.waitForUpdates(3000, updates));
+    CHECK(hasUpdate(updates, "1 EXISTS"));
+    CHECK(c.stopIdle().ok());
+    std::string raw;
+    CHECK(c.fetchBody(1, raw));
+    CHECK_CONTAINS(raw, "Pushed over TLS");
+    c.logout();
+}
+
+TEST(starttls_discards_commands_injected_before_the_handshake) {
+    TestServer ts;
+    LineConnection conn;
+    std::string error, line;
+    CHECK(conn.open(kHost, ts.smtp(), error, 10));
+    CHECK(conn.readLine(line));
+    CHECK(conn.sendLine("EHLO test.local"));
+    do CHECK(conn.readLine(line)); while (line.rfind("250 ", 0) != 0);
+    CHECK(conn.sendRaw("STARTTLS\r\nMAIL FROM:<evil@mail.local>\r\n"));
+    CHECK(conn.readLine(line));
+    CHECK_CONTAINS(line, "220");
+    CHECK(conn.startTls(caFile(), error));
+    CHECK(conn.sendLine("EHLO test.local"));
+    do CHECK(conn.readLine(line)); while (line.rfind("250 ", 0) != 0);
+    CHECK(conn.sendLine("RCPT TO:<test1@mail.local>"));
+    CHECK(conn.readLine(line));
+    CHECK_CONTAINS(line, "503");
+}
+
+TEST(require_tls_blocks_plain_text_logins) {
+    TestServer ts(8 * 1024 * 1024, 64, Tls::Required);
+    std::string error;
+
+    ImapClient imap;
+    CHECK(imap.connect(kHost, ts.imap(), error));
+    CHECK_CONTAINS(imap.command("CAPABILITY").untagged[0], "LOGINDISABLED");
+    ImapResponse plain = imap.login("test1", "test1");
+    CHECK_EQ(plain.status, std::string("NO"));
+    CHECK_CONTAINS(plain.text, "PRIVACYREQUIRED");
+    CHECK(imap.startTls(caFile(), error));
+    CHECK(imap.login("test1", "test1").ok());
+    imap.logout();
+
+    Pop3Client pop;
+    CHECK(pop.connect(kHost, ts.pop3(), error));
+    CHECK(!pop.login("test1", "test1").ok);
+    CHECK(pop.startTls(caFile(), error));
+    CHECK(pop.login("test1", "test1").ok);
+    pop.quit();
+
+    SmtpClient smtp;
+    CHECK(smtp.connect(kHost, ts.smtp(), error));
+    smtp.ehlo("test.local");
+    CHECK_EQ(smtp.command("MAIL FROM:<test@mail.local>").code, 530);
+    CHECK(smtp.startTls(caFile(), error));
+    smtp.ehlo("test.local");
+    CHECK_EQ(smtp.command("MAIL FROM:<test@mail.local>").code, 250);
+    smtp.quit();
+}
+
+TEST(tls_client_rejects_untrusted_certificate_and_server_without_tls) {
+    TestServer ts;
+    testing::TempDir other;
+    std::string error;
+    std::string otherCert = (other.path() / "other.crt").string();
+    CHECK(createSelfSignedCertificate(otherCert, (other.path() / "other.key").string(), "attacker.local", error));
+    ImapClient c;
+    CHECK(c.connect(kHost, ts.imap(), error));
+    CHECK(!c.startTls(otherCert, error));
+    CHECK_CONTAINS(error, "certificate");
+
+    TestServer plain(8 * 1024 * 1024, 64, Tls::Off);
+    SmtpClient smtp;
+    CHECK(smtp.connect(kHost, plain.smtp(), error));
+    CHECK(smtp.ehlo("test.local").text.find("STARTTLS") == std::string::npos);
+    CHECK_EQ(smtp.command("STARTTLS").code, 454);
+    smtp.quit();
+    ImapClient imap;
+    CHECK(imap.connect(kHost, plain.imap(), error));
+    CHECK(!imap.startTls(caFile(), error));
+    CHECK_CONTAINS(error, "not available");
 }
 
 TEST(imap_users_cannot_see_other_mailboxes) {

@@ -69,6 +69,9 @@ bool loadConfig(const std::string& path, ServerConfig& c, std::string& error) {
             else if (key == "max_message_bytes") c.maxMessageBytes = static_cast<size_t>(asInt(1024, 256L * 1024 * 1024));
             else if (key == "max_line_bytes") c.maxLineBytes = static_cast<size_t>(asInt(512, 1024 * 1024));
             else if (key == "max_recipients") c.maxRecipients = static_cast<size_t>(asInt(1, 1000));
+            else if (key == "tls_cert_file") c.tlsCertFile = resolve(base, value);
+            else if (key == "tls_key_file") c.tlsKeyFile = resolve(base, value);
+            else if (key == "require_tls") c.requireTls = value == "true" || value == "yes" || value == "1";
             else if (key == "idle_timeout_seconds") c.idleTimeoutSeconds = static_cast<int>(asInt(0, 86400));
             else if (key == "spam.threshold") c.spam.threshold = std::stod(value);
             else if (key == "spam.keyword_weight") c.spam.keywordWeight = std::stod(value);
