@@ -24,6 +24,11 @@ ctest --test-dir build --output-on-failure        # unit + integration + spam ev
 ./build/mail_server --config config/server.conf   # Ctrl+C to stop
 ```
 
+The certificate and its private key are **not** in the repository (`config/tls/` is
+git-ignored), so after every fresh clone run `./build/mail_server --make-cert` once.
+Without it the server still starts, prints `TLS=off` and a warning, and `--tls` clients
+get `STARTTLS refused ... TLS not available`.
+
 Default ports (bound to `127.0.0.1`): **SMTP 2525**, **POP3 2110**, **IMAP 2143**.
 Test accounts (fictional): `test/test`, `test1/test1`, `test2/test2`, `test3/test3`
 in domain `mail.local`. `config/accounts.conf` stores only a salted SHA-256 hash of
@@ -148,6 +153,11 @@ about 9–28 % (`results/id_allocation_comparison.txt`). On the 40-message evalu
 
 ## Troubleshooting
 
+- *`TLS=off` at startup or `TLS not available`*: no certificate yet (for example after a
+  fresh clone) — run `./build/mail_server --make-cert` and restart the server.
+- *`server certificate rejected`*: the client trusts a different certificate than the
+  server uses (e.g. the certificate was re-created) — pass the current one with
+  `--ca config/tls/server.crt` or restart the server after `--make-cert`.
 - *Address already in use*: another process uses the port —
   `lsof -nP -iTCP:2525 -sTCP:LISTEN`, or start with `--smtp-port 2526` etc.
 - *Reset the demo data*: stop the server and delete the `data/` directory of this project
