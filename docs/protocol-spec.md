@@ -111,6 +111,7 @@ and `\\` escapes). Responses: zero or more untagged `* ...` lines, then
 | `STORE set +FLAGS (\Seen)` / `-FLAGS` / `FLAGS` | selected | `* s FETCH (UID id FLAGS (...))` per message |
 | `MOVE set folder` | selected | `* s EXPUNGE` per moved message (highest first), `OK` |
 | `SEARCH key...` | selected | `* SEARCH s1 s2 ...` (sequence numbers of matching messages, may be empty) |
+| `IDLE` … `DONE` | selected | `+ idling`, then pushed `* n EXISTS` + `* OK New mail from s: "subject"`, `* s EXPUNGE`, `* s FETCH (UID id FLAGS (...))`; after the client sends `DONE`: `OK IDLE terminated` |
 | `CLOSE` / `UNSELECT` | selected | back to authenticated |
 
 * Sequence sets: `n`, `a:b`, `a:*`, `*`, comma lists. Numbers refer to the
@@ -121,6 +122,10 @@ and `\\` escapes). Responses: zero or more untagged `* ...` lines, then
 * `SEARCH` keys: `ALL`, `SEEN`, `UNSEEN`, `FROM text`, `SUBJECT text`. Several keys
   are combined with AND; text matching is a case-insensitive substring match on
   the envelope sender and the subject. Example: `a1 SEARCH FROM test@mail.local UNSEEN` (a substring match, so `FROM test` would also match `test1@...`).
+* `IDLE` (RFC 2177 idea): after `+ idling` the client sends nothing until it sends
+  the untagged line `DONE`. Meanwhile any change to the user's selected folder (new
+  delivery, POP3 `QUIT`, `STORE` or `MOVE` from another session) is pushed at once.
+  Any other line than `DONE` ends IDLE with `BAD`. The normal idle timeout still applies.
 * Only the `\Seen` flag exists. Folders are fixed: `INBOX`, `SENT`, `JUNK`,
   `TRASH` (case-insensitive names). A user can only access their own mailbox.
 * If a message in the snapshot was moved by another session, `FETCH` reports

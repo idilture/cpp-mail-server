@@ -69,6 +69,25 @@ struct FolderStatus {
     size_t unseen = 0;
 };
 
+class MailboxManager;
+
+class MailboxWatch {
+public:
+    MailboxWatch(MailboxManager& manager, std::string user);
+    ~MailboxWatch();
+    MailboxWatch(const MailboxWatch&) = delete;
+    MailboxWatch& operator=(const MailboxWatch&) = delete;
+
+    int fd() const { return readFd_; }
+    void drain();
+
+private:
+    MailboxManager& manager_;
+    std::string user_;
+    int readFd_ = -1;
+    int writeFd_ = -1;
+};
+
 class MailboxManager {
 public:
     MailboxManager(std::filesystem::path dataDir, const std::vector<std::string>& users);
@@ -93,6 +112,8 @@ public:
     FolderStatus status(const std::string& user, const std::string& folder) const;
 
 private:
+    friend class MailboxWatch;
+
     struct Mailbox {
         mutable std::mutex mutex;
         std::map<uint64_t, MessageMeta> messages;
@@ -100,6 +121,7 @@ private:
 
     Mailbox* find(const std::string& user) const;
     uint64_t allocateId(std::string& error);
+    void notify(const std::string& user);
 
     MailboxStorage storage_;
     std::map<std::string, std::unique_ptr<Mailbox>> mailboxes_;
@@ -107,6 +129,9 @@ private:
     std::mutex idMutex_;
     uint64_t nextId_ = 1;
     uint64_t reservedUntil_ = 1;
+
+    std::mutex watchMutex_;
+    std::multimap<std::string, int> watchers_;
 };
 
 }

@@ -24,6 +24,8 @@ public:
     void processCommands();
 
 private:
+    ReadStatus waitForInput(const LineReader& reader);
+
     int clientSocket_;
     std::unique_ptr<ProtocolHandler> handler_;
     const ServerConfig& config_;

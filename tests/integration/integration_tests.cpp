@@ -467,6 +467,93 @@ TEST(imap_search_by_flag_sender_and_subject) {
     c.logout();
 }
 
+static bool hasUpdate(const std::vector<std::string>& updates, const std::string& text) {
+    for (const std::string& u : updates)
+        if (u.find(text) != std::string::npos) return true;
+    return false;
+}
+
+TEST(imap_idle_pushes_new_mail_without_polling) {
+    TestServer ts;
+    send(ts, "test@mail.local", {"test1@mail.local"}, "First", "one");
+    ImapClient c = imapLogin(ts, "test1", "test1");
+    CHECK_EQ(c.command("IDLE").status, std::string("BAD"));
+    CHECK(c.select("INBOX").ok());
+    CHECK(c.startIdle());
+
+    std::vector<std::string> updates;
+    CHECK(c.waitForUpdates(200, updates));
+    CHECK(updates.empty());
+
+    send(ts, "test@mail.local", {"test1@mail.local"}, "Project meeting", "tomorrow");
+    CHECK(c.waitForUpdates(3000, updates));
+    CHECK(hasUpdate(updates, "2 EXISTS"));
+    CHECK(hasUpdate(updates, "OK New mail from test@mail.local: \"Project meeting\""));
+
+    updates.clear();
+    send(ts, "test2@mail.local", {"test2@mail.local"}, "Not for test1", "x");
+    CHECK(c.waitForUpdates(300, updates));
+    CHECK(updates.empty());
+
+    CHECK(c.stopIdle().ok());
+    CHECK(c.search("ALL") == std::vector<size_t>({1, 2}));
+    c.logout();
+}
+
+TEST(imap_idle_reports_flags_and_pop3_deletions) {
+    TestServer ts;
+    send(ts, "test@mail.local", {"test1@mail.local"}, "Keep", "a");
+    send(ts, "test@mail.local", {"test1@mail.local"}, "Remove", "b");
+    ImapClient watcher = imapLogin(ts, "test1", "test1");
+    CHECK(watcher.select("INBOX").ok());
+    CHECK(watcher.startIdle());
+
+    ImapClient other = imapLogin(ts, "test1", "test1");
+    CHECK(other.select("INBOX").ok());
+    CHECK(other.command("STORE 1 +FLAGS (\\Seen)").ok());
+    std::vector<std::string> updates;
+    CHECK(watcher.waitForUpdates(3000, updates));
+    CHECK(hasUpdate(updates, "1 FETCH"));
+    CHECK(hasUpdate(updates, "\\Seen"));
+    other.logout();
+
+    updates.clear();
+    Pop3Client pop;
+    std::string error;
+    CHECK(pop.connect(kHost, ts.pop3(), error));
+    CHECK(pop.login("test1", "test1").ok);
+    CHECK(pop.dele(2).ok);
+    CHECK(pop.quit().ok);
+    CHECK(watcher.waitForUpdates(3000, updates));
+    CHECK(hasUpdate(updates, "2 EXPUNGE"));
+
+    ImapResponse done = watcher.stopIdle();
+    CHECK(done.ok());
+    CHECK(watcher.search("ALL") == std::vector<size_t>({1}));
+    watcher.logout();
+}
+
+TEST(imap_idle_needs_done_to_finish) {
+    TestServer ts;
+    LineConnection raw;
+    std::string error, line;
+    CHECK(raw.open(kHost, ts.imap(), error, 5));
+    CHECK(raw.readLine(line));
+    CHECK(raw.sendLine("a LOGIN test1 test1"));
+    CHECK(raw.readLine(line));
+    CHECK(raw.sendLine("b SELECT INBOX"));
+    do CHECK(raw.readLine(line)); while (line.rfind("b ", 0) != 0);
+    CHECK(raw.sendLine("c IDLE"));
+    CHECK(raw.readLine(line));
+    CHECK_EQ(line, std::string("+ idling"));
+    CHECK(raw.sendLine("NOOP"));
+    CHECK(raw.readLine(line));
+    CHECK_CONTAINS(line, "c BAD expected DONE");
+    CHECK(raw.sendLine("d NOOP"));
+    do CHECK(raw.readLine(line)); while (line.rfind("d ", 0) != 0);
+    CHECK_CONTAINS(line, "d OK");
+}
+
 TEST(imap_users_cannot_see_other_mailboxes) {
     TestServer ts;
     send(ts, "test2@mail.local", {"test1@mail.local"}, "Private", "for test1 only");

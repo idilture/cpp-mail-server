@@ -1,3 +1,6 @@
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <algorithm>
 
 #include "mail/logger.hpp"
@@ -81,6 +84,7 @@ bool MailboxManager::storeMessage(MessageMeta& meta, const std::string& raw, std
         return false;
     }
     mailbox->messages[meta.id] = meta;
+    notify(meta.owner);
     return true;
 }
 
@@ -90,6 +94,7 @@ void MailboxManager::removeMessage(const std::string& user, uint64_t id) {
     std::lock_guard<std::mutex> lock(mailbox->mutex);
     mailbox->messages.erase(id);
     storage_.remove(user, id);
+    notify(user);
 }
 
 std::vector<MessageMeta> MailboxManager::getMessages(const std::string& user, const std::string& folder) const {
@@ -140,6 +145,7 @@ bool MailboxManager::setRead(const std::string& user, uint64_t id, bool read, st
 
     if (!storage_.saveMeta(updated, error)) return false;
     it->second = std::move(updated);
+    notify(user);
     return true;
 }
 
@@ -172,6 +178,7 @@ bool MailboxManager::moveMessage(const std::string& user, uint64_t id, const std
     updated.folder = folder;
     if (!storage_.saveMeta(updated, error)) return false;
     it->second = std::move(updated);
+    notify(user);
     return true;
 }
 
@@ -194,6 +201,7 @@ bool MailboxManager::commitDeletions(const std::string& user, const std::vector<
         it->second = std::move(updated);
         ++moved;
     }
+    if (moved > 0) notify(user);
     return true;
 }
 
@@ -208,6 +216,50 @@ FolderStatus MailboxManager::status(const std::string& user, const std::string& 
         if (!kv.second.isRead) ++s.unseen;
     }
     return s;
+}
+
+void MailboxManager::notify(const std::string& user) {
+    std::lock_guard<std::mutex> lock(watchMutex_);
+    auto range = watchers_.equal_range(user);
+    for (auto it = range.first; it != range.second; ++it) {
+        char signal = 1;
+        ssize_t written = ::write(it->second, &signal, 1);
+        (void)written;
+    }
+}
+
+MailboxWatch::MailboxWatch(MailboxManager& manager, std::string user) : manager_(manager), user_(std::move(user)) {
+    int fds[2];
+    if (::pipe(fds) != 0) return;
+    for (int fd : fds) {
+        ::fcntl(fd, F_SETFL, ::fcntl(fd, F_GETFL) | O_NONBLOCK);
+        ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+    }
+    readFd_ = fds[0];
+    writeFd_ = fds[1];
+    std::lock_guard<std::mutex> lock(manager_.watchMutex_);
+    manager_.watchers_.emplace(user_, writeFd_);
+}
+
+MailboxWatch::~MailboxWatch() {
+    if (writeFd_ >= 0) {
+        std::lock_guard<std::mutex> lock(manager_.watchMutex_);
+        auto range = manager_.watchers_.equal_range(user_);
+        for (auto it = range.first; it != range.second; ++it) {
+            if (it->second == writeFd_) {
+                manager_.watchers_.erase(it);
+                break;
+            }
+        }
+    }
+    if (readFd_ >= 0) ::close(readFd_);
+    if (writeFd_ >= 0) ::close(writeFd_);
+}
+
+void MailboxWatch::drain() {
+    char buf[64];
+    while (readFd_ >= 0 && ::read(readFd_, buf, sizeof buf) > 0) {
+    }
 }
 
 }

@@ -42,6 +42,9 @@ In a second terminal:
 ./build/imap_client --user test1 --pass test1 select:JUNK list move:1:INBOX
 ./build/imap_client --user test1 --pass test1 select:INBOX search:unseen search:from:test@mail.local
 
+# IMAP IDLE: wait for new mail; send a mail from another terminal and it appears at once
+./build/imap_client --user test1 --pass test1 select:INBOX idle:60
+
 # POP3: list, retrieve (save attachments), delete, commit with QUIT
 ./build/pop3_client --user test1 --pass test1 --save-dir saved list retr:1 dele:1 quit
 cmp README.md saved/README.md && echo "attachment identical"
@@ -94,7 +97,9 @@ The server can also be tested by hand with `nc 127.0.0.1 2525`.
   `DELE` only marks; a successful `QUIT` moves the marked messages to `TRASH`, which
   IMAP can see immediately. `RSET` or a disconnect discards the marks.
 - **IMAP-like** tagged commands `LOGIN, LIST, STATUS, SELECT, FETCH (SUMMARY|FLAGS|BODY),
-  STORE ±FLAGS (\Seen), MOVE, SEARCH (ALL|SEEN|UNSEEN|FROM|SUBJECT), NOOP, CLOSE, LOGOUT`.
+  STORE ±FLAGS (\Seen), MOVE, SEARCH (ALL|SEEN|UNSEEN|FROM|SUBJECT), IDLE, NOOP, CLOSE, LOGOUT`.
+  `IDLE` keeps the connection open and the server pushes `EXISTS`, `EXPUNGE` and flag
+  changes as they happen, so the client does not have to poll.
 - **Accounts.** Passwords are checked against a salted SHA-256 hash (own implementation,
   tested with the official test vectors) using a constant-time comparison.
 - **Spam filter.** Weighted keywords, links, uppercase ratio and punctuation; score ≥
@@ -107,7 +112,7 @@ Details: [`docs/protocol-spec.md`](docs/protocol-spec.md).
 ## Tests and evidence
 
 ```sh
-ctest --test-dir build --output-on-failure      # 24 unit + 23 integration tests
+ctest --test-dir build --output-on-failure      # 24 unit + 26 integration tests
 ./scripts/run_benchmark.sh --reps 10 --warmup 1  # Release build, native, writes results/
 ./build/spam_eval --dataset tests/fixtures/spam/evaluation.txt --csv results/spam_evaluation.csv
 ./scripts/docker_integration.sh                  # needs Docker Desktop running

@@ -1,3 +1,7 @@
+#include <poll.h>
+
+#include <cerrno>
+
 #include "mail/logger.hpp"
 #include "mail/net.hpp"
 #include "mail/server.hpp"
@@ -22,7 +26,8 @@ void ClientSession::processCommands() {
     LineReader reader(clientSocket_, config_.maxLineBytes);
     std::string line;
     for (;;) {
-        ReadStatus status = reader.readLine(line);
+        ReadStatus status = waitForInput(reader);
+        if (status == ReadStatus::Ok) status = reader.readLine(line);
         if (status == ReadStatus::TooLong || status == ReadStatus::Timeout) {
             MAIL_LOG(Warn, proto, "session " << sessionId_ << ": " << toString(status) << ", closing");
             sendAll(clientSocket_, handler_->fatalReply(status == ReadStatus::Timeout ? "timeout" : "too_long"));
@@ -49,6 +54,25 @@ void ClientSession::processCommands() {
         }
     }
 
+}
+
+ReadStatus ClientSession::waitForInput(const LineReader& reader) {
+    while (handler_->pushFd() >= 0 && reader.buffered() == 0) {
+        pollfd fds[2] = {{clientSocket_, POLLIN, 0}, {handler_->pushFd(), POLLIN, 0}};
+        int timeoutMs = config_.idleTimeoutSeconds > 0 ? config_.idleTimeoutSeconds * 1000 : -1;
+        int ready = ::poll(fds, 2, timeoutMs);
+        if (ready == 0) return ReadStatus::Timeout;
+        if (ready < 0) {
+            if (errno == EINTR) continue;
+            return ReadStatus::Error;
+        }
+        if (fds[1].revents & POLLIN) {
+            std::string updates = handler_->pushUpdates();
+            if (!updates.empty() && !sendAll(clientSocket_, updates)) return ReadStatus::Closed;
+        }
+        if (fds[0].revents) return ReadStatus::Ok;
+    }
+    return ReadStatus::Ok;
 }
 
 }

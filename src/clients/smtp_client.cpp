@@ -1,3 +1,5 @@
+#include <poll.h>
+
 #include "mail/client.hpp"
 #include "mail/message.hpp"
 #include "mail/strings.hpp"
@@ -27,6 +29,13 @@ bool LineConnection::readLine(std::string& line) {
 bool LineConnection::readExact(size_t n, std::string& out) {
     if (!socket_.valid() || !reader_) return false;
     return reader_->readExact(n, out) == ReadStatus::Ok;
+}
+
+bool LineConnection::waitReadable(int timeoutMs) {
+    if (!socket_.valid() || !reader_) return false;
+    if (reader_->buffered() > 0) return true;
+    pollfd p{socket_.fd(), POLLIN, 0};
+    return ::poll(&p, 1, timeoutMs) > 0;
 }
 
 void LineConnection::close() {

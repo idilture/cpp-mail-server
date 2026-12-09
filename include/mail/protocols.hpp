@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -33,6 +34,9 @@ public:
     virtual void onDisconnect() {}
 
     virtual std::string loggable(const std::string& line) const { return line; }
+
+    virtual int pushFd() const { return -1; }
+    virtual std::string pushUpdates() { return {}; }
 };
 
 class SMTPHandler : public ProtocolHandler {
@@ -106,6 +110,8 @@ public:
     Reply handleCommand(const std::string& line) override;
     std::string fatalReply(const std::string& reason) override;
     std::string loggable(const std::string& line) const override;
+    int pushFd() const override { return watch_ ? watch_->fd() : -1; }
+    std::string pushUpdates() override;
 
 private:
     std::string selectFolder(const std::string& tag, const std::string& folder);
@@ -113,6 +119,9 @@ private:
     std::string store(const std::string& tag, const std::vector<std::string>& args);
     std::string moveMessages(const std::string& tag, const std::vector<std::string>& args);
     std::string search(const std::string& tag, const std::vector<std::string>& args);
+    std::string startIdle(const std::string& tag);
+    Reply finishIdle(const std::string& line);
+    std::string folderChanges();
     std::string markAsRead(size_t seq, bool read, std::string& error);
     void refreshSnapshot();
 
@@ -122,6 +131,9 @@ private:
     std::string user_;
     std::string selectedFolder_;
     std::vector<uint64_t> snapshot_;
+    std::unique_ptr<MailboxWatch> watch_;
+    std::string idleTag_;
+    std::map<uint64_t, bool> seenDuringIdle_;
 };
 
 bool tokenizeImap(const std::string& text, std::vector<std::string>& tokens, std::string& error);

@@ -1,3 +1,7 @@
+#include <poll.h>
+#include <unistd.h>
+
+#include <chrono>
 #include <cstdio>
 #include <iostream>
 
@@ -18,6 +22,7 @@ void usage() {
                  "  seen:N | unseen:N  STORE +FLAGS / -FLAGS (\\Seen)\n"
                  "  move:N:FOLDER      MOVE message N to FOLDER\n"
                  "  search:KEY[:TEXT]  SEARCH the selected folder, e.g. search:unseen, search:from:test2\n"
+                 "  idle[:SECONDS]     wait for new mail with IDLE (default 60 s, Enter stops early)\n"
                  "  logout\n"
                  "Without actions an interactive menu is shown.\n";
 }
@@ -29,6 +34,40 @@ struct Runner {
     bool finished = false;
 
     void show(const mail::ImapResponse& r) { std::cout << r.status << " " << r.text << "\n"; }
+
+    static bool enterPressed() {
+        if (!::isatty(0)) return false;
+        pollfd p{0, POLLIN, 0};
+        if (::poll(&p, 1, 0) <= 0) return false;
+        std::string ignored;
+        std::getline(std::cin, ignored);
+        return true;
+    }
+
+    void waitForMail(int seconds) {
+        if (selected.empty() || !client.startIdle()) {
+            std::cout << "IDLE failed, select a folder first\n";
+            return;
+        }
+        std::cout << "Waiting for new mail in " << selected << " for " << seconds << " s"
+                  << (::isatty(0) ? " (press Enter to stop)" : "") << "...\n";
+        auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+        while (std::chrono::steady_clock::now() < end) {
+            std::vector<std::string> updates;
+            bool open = client.waitForUpdates(200, updates);
+            for (const std::string& u : updates) {
+                if (u.rfind("OK New mail", 0) == 0) std::cout << ">> " << u.substr(3) << "\n";
+                else std::cout << "   " << u << "\n";
+            }
+            if (!open) {
+                std::cout << "Server closed the connection\n";
+                finished = true;
+                return;
+            }
+            if (enterPressed()) break;
+        }
+        show(client.stopIdle());
+    }
 
     bool run(const std::string& action) {
         std::vector<std::string> parts = mail::split(action, ':');
@@ -87,6 +126,8 @@ struct Runner {
             std::cout << hits.size() << " match(es):";
             for (size_t n : hits) std::cout << " " << n;
             std::cout << "\n";
+        } else if (verb == "idle") {
+            waitForMail(arg(1).empty() ? 60 : std::stoi(arg(1)));
         } else if (verb == "logout") {
             show(client.logout());
             finished = true;
@@ -136,7 +177,8 @@ int main(int argc, char** argv) {
             std::cout << "\n=== IMAP menu (" << args.get("--user") << ", folder: "
                       << (runner.selected.empty() ? "-" : runner.selected) << ") ===\n"
                       << " 1) Folders   2) Select folder   3) List messages   4) Read message\n"
-                      << " 5) Mark read   6) Mark unread   7) Move message   8) Logout   9) Search\n";
+                      << " 5) Mark read   6) Mark unread   7) Move message   8) Logout   9) Search\n"
+                      << "10) Wait for new mail (IDLE)\n";
             std::string c = mail::prompt("Choice: ");
             if (c.empty() && std::cin.eof()) c = "8";
             if (c == "1") runner.run("folders");
@@ -155,7 +197,7 @@ int main(int argc, char** argv) {
                                        ? ":" + mail::prompt("Text: ")
                                        : "";
                 runner.run("search:" + key + text);
-            }
+            } else if (c == "10") runner.run("idle:" + mail::prompt("Seconds to wait: "));
             else std::cout << "Unknown choice\n";
         }
     } catch (const std::exception& ex) {

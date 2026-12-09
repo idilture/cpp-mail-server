@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <set>
 
 #include "mail/logger.hpp"
 #include "mail/protocols.hpp"
@@ -120,6 +121,8 @@ void IMAPHandler::refreshSnapshot() {
 }
 
 ProtocolHandler::Reply IMAPHandler::handleCommand(const std::string& line) {
+    if (watch_) return finishIdle(line);
+
     std::vector<std::string> tokens;
     std::string error;
     if (!tokenizeImap(line, tokens, error)) return {"* BAD " + error + "\r\n", false};
@@ -132,7 +135,7 @@ ProtocolHandler::Reply IMAPHandler::handleCommand(const std::string& line) {
     };
 
     if (command == "CAPABILITY")
-        return {"* CAPABILITY IMAP4rev2-SUBSET MOVE SEARCH\r\n" + tagged("OK", "CAPABILITY completed"), false};
+        return {"* CAPABILITY IMAP4rev2-SUBSET MOVE SEARCH IDLE\r\n" + tagged("OK", "CAPABILITY completed"), false};
     if (command == "LOGOUT") return {"* BYE IMAP-like server logging out\r\n" + tagged("OK", "LOGOUT completed"), true};
     if (command == "NOOP") {
         if (state_ != State::Selected) return {tagged("OK", "NOOP completed"), false};
@@ -181,8 +184,9 @@ ProtocolHandler::Reply IMAPHandler::handleCommand(const std::string& line) {
         return {tagged("OK", command + " completed"), false};
     }
 
-    if (command == "FETCH" || command == "STORE" || command == "MOVE" || command == "SEARCH") {
+    if (command == "FETCH" || command == "STORE" || command == "MOVE" || command == "SEARCH" || command == "IDLE") {
         if (state_ != State::Selected) return {tagged("BAD", "no folder selected (use SELECT)"), false};
+        if (command == "IDLE") return {startIdle(tag), false};
         if (command == "FETCH") return {fetch(tag, args), false};
         if (command == "STORE") return {store(tag, args), false};
         if (command == "SEARCH") return {search(tag, args), false};
@@ -347,6 +351,69 @@ std::string IMAPHandler::search(const std::string& tag, const std::vector<std::s
         if (match) found += " " + std::to_string(seq);
     }
     return "* SEARCH" + found + "\r\n" + tag + " OK SEARCH completed\r\n";
+}
+
+std::string IMAPHandler::startIdle(const std::string& tag) {
+    watch_ = std::make_unique<MailboxWatch>(ctx_.mailboxes, user_);
+    if (watch_->fd() < 0) {
+        watch_.reset();
+        return tag + " NO cannot start IDLE right now\r\n";
+    }
+    idleTag_ = tag;
+    seenDuringIdle_.clear();
+    for (uint64_t id : snapshot_) {
+        MessageMeta meta;
+        if (ctx_.mailboxes.getMeta(user_, id, meta)) seenDuringIdle_[id] = meta.isRead;
+    }
+    MAIL_LOG(Info, "IMAP", "session " << sessionId_ << " (" << user_ << "): idling on " << selectedFolder_);
+    return "+ idling\r\n" + folderChanges();
+}
+
+ProtocolHandler::Reply IMAPHandler::finishIdle(const std::string& line) {
+    std::string out = folderChanges();
+    std::string tag = idleTag_;
+    watch_.reset();
+    idleTag_.clear();
+    if (equalsNoCase(trim(line), "DONE")) return {out + tag + " OK IDLE terminated\r\n", false};
+    return {out + tag + " BAD expected DONE, IDLE terminated\r\n", false};
+}
+
+std::string IMAPHandler::pushUpdates() {
+    if (!watch_) return {};
+    watch_->drain();
+    return folderChanges();
+}
+
+std::string IMAPHandler::folderChanges() {
+    std::map<uint64_t, MessageMeta> now;
+    for (MessageMeta& m : ctx_.mailboxes.getMessages(user_, selectedFolder_)) now[m.id] = std::move(m);
+
+    std::string out;
+    for (size_t i = snapshot_.size(); i-- > 0;) {
+        if (now.count(snapshot_[i])) continue;
+        out += "* " + std::to_string(i + 1) + " EXPUNGE\r\n";
+        seenDuringIdle_.erase(snapshot_[i]);
+        snapshot_.erase(snapshot_.begin() + static_cast<long>(i));
+    }
+
+    for (size_t i = 0; i < snapshot_.size(); ++i) {
+        const MessageMeta& m = now[snapshot_[i]];
+        auto it = seenDuringIdle_.find(m.id);
+        if (it == seenDuringIdle_.end() || it->second == m.isRead) continue;
+        it->second = m.isRead;
+        out += "* " + std::to_string(i + 1) + " FETCH (UID " + std::to_string(m.id) + " FLAGS " + flagsOf(m) + ")\r\n";
+    }
+
+    std::set<uint64_t> known(snapshot_.begin(), snapshot_.end());
+    std::string arrivals;
+    for (const auto& [id, m] : now) {
+        if (known.count(id)) continue;
+        snapshot_.push_back(id);
+        seenDuringIdle_[id] = m.isRead;
+        arrivals += "* OK New mail from " + m.sender + ": " + quoteImap(m.subject) + "\r\n";
+    }
+    if (!arrivals.empty()) out += "* " + std::to_string(snapshot_.size()) + " EXISTS\r\n" + arrivals;
+    return out;
 }
 
 }

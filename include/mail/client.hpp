@@ -19,6 +19,7 @@ public:
     bool sendRaw(const std::string& bytes);
     bool readLine(std::string& line);
     bool readExact(size_t n, std::string& out);
+    bool waitReadable(int timeoutMs);
     void close();
     bool isOpen() const { return socket_.valid(); }
     void setTrace(TraceFn trace) { trace_ = std::move(trace); }
@@ -112,13 +113,20 @@ public:
     std::vector<ImapSummary> summaries(const std::string& set = "1:*");
     bool fetchBody(size_t seq, std::string& raw);
     std::vector<size_t> search(const std::string& criteria);
+    bool startIdle();
+    bool waitForUpdates(int timeoutMs, std::vector<std::string>& updates);
+    ImapResponse stopIdle();
     ImapResponse logout();
     void close() { conn_.close(); }
     void setTrace(TraceFn t) { conn_.setTrace(std::move(t)); }
 
 private:
+    std::string nextTag();
+    ImapResponse readResponse(const std::string& tag);
+
     LineConnection conn_;
     int nextTag_ = 1;
+    std::string idleTag_;
 };
 
 bool parseImapSummary(const std::string& untagged, ImapSummary& out);

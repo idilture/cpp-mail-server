@@ -19,19 +19,26 @@ bool ImapClient::connect(const std::string& host, uint16_t port, std::string& er
     return true;
 }
 
-ImapResponse ImapClient::command(const std::string& commandWithoutTag) {
+std::string ImapClient::nextTag() {
     char tagBuf[16];
     std::snprintf(tagBuf, sizeof tagBuf, "A%03d", nextTag_++);
-    const std::string tag = tagBuf;
-    ImapResponse resp;
+    return tagBuf;
+}
+
+ImapResponse ImapClient::command(const std::string& commandWithoutTag) {
+    const std::string tag = nextTag();
     std::string full = tag + " " + commandWithoutTag;
     if (startsWithNoCase(commandWithoutTag, "LOGIN ")) {
         conn_.trace("C: " + tag + " LOGIN ... ********");
-        if (!conn_.sendRaw(full + "\r\n")) return resp;
+        if (!conn_.sendRaw(full + "\r\n")) return {};
     } else if (!conn_.sendLine(full)) {
-        return resp;
+        return {};
     }
+    return readResponse(tag);
+}
 
+ImapResponse ImapClient::readResponse(const std::string& tag) {
+    ImapResponse resp;
     std::string line;
     for (;;) {
         if (!conn_.readLine(line)) {
@@ -145,6 +152,38 @@ std::vector<size_t> ImapClient::search(const std::string& criteria) {
             if (!n.empty()) out.push_back(std::stoul(n));
     }
     return out;
+}
+
+bool ImapClient::startIdle() {
+    const std::string tag = nextTag();
+    if (!conn_.sendLine(tag + " IDLE")) return false;
+    std::string line;
+    if (!conn_.readLine(line)) return false;
+    conn_.trace("S: " + line);
+    if (line.rfind("+", 0) != 0) return false;
+    idleTag_ = tag;
+    return true;
+}
+
+bool ImapClient::waitForUpdates(int timeoutMs, std::vector<std::string>& updates) {
+    if (idleTag_.empty()) return false;
+    int wait = timeoutMs;
+    while (conn_.waitReadable(wait)) {
+        std::string line;
+        if (!conn_.readLine(line)) return false;
+        conn_.trace("S: " + line);
+        updates.push_back(line.rfind("* ", 0) == 0 ? line.substr(2) : line);
+        wait = 50;
+    }
+    return true;
+}
+
+ImapResponse ImapClient::stopIdle() {
+    if (idleTag_.empty()) return {};
+    std::string tag = idleTag_;
+    idleTag_.clear();
+    if (!conn_.sendLine("DONE")) return {};
+    return readResponse(tag);
 }
 
 ImapResponse ImapClient::logout() {
