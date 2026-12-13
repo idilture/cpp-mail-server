@@ -38,10 +38,13 @@ bool isIpAddress(const std::string& host) {
     return inet_pton(AF_INET, host.c_str(), buf) == 1 || inet_pton(AF_INET6, host.c_str(), buf) == 1;
 }
 
-std::string commonName(X509* cert) {
-    char cn[256] = "";
-    X509_NAME_get_text_by_NID(X509_get_subject_name(cert), NID_commonName, cn, sizeof cn);
-    return cn;
+std::string commonName(const X509* cert) {
+    const X509_NAME* name = X509_get_subject_name(cert);
+    int index = X509_NAME_get_index_by_NID(name, NID_commonName, -1);
+    if (index < 0) return {};
+    const ASN1_STRING* data = X509_NAME_ENTRY_get_data(X509_NAME_get_entry(name, index));
+    return std::string(reinterpret_cast<const char*>(ASN1_STRING_get0_data(data)),
+                       static_cast<size_t>(ASN1_STRING_length(data)));
 }
 
 }
@@ -109,7 +112,7 @@ std::unique_ptr<TlsChannel> TlsChannel::connect(const TlsContext& ctx, int fd, c
         X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(ssl), host.c_str());
     } else {
         SSL_set_tlsext_host_name(ssl, host.c_str());
-        SSL_set1_host(ssl, host.c_str());
+        X509_VERIFY_PARAM_set1_host(SSL_get0_param(ssl), host.c_str(), 0);
     }
     ERR_clear_error();
     if (SSL_connect(ssl) != 1) {
@@ -189,12 +192,14 @@ bool createSelfSignedCertificate(const std::string& certFile, const std::string&
         X509_gmtime_adj(X509_getm_notBefore(cert), -60);
         X509_gmtime_adj(X509_getm_notAfter(cert), 365L * 24 * 3600);
         X509_set_pubkey(cert, key);
-        X509_NAME* name = X509_get_subject_name(cert);
+        X509_NAME* name = X509_NAME_new();
         X509_NAME_add_entry_by_txt(name, "O", MBSTRING_ASC,
                                    reinterpret_cast<const unsigned char*>("Mail system test certificate"), -1, -1, 0);
         X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
                                    reinterpret_cast<const unsigned char*>(commonNameText.c_str()), -1, -1, 0);
+        X509_set_subject_name(cert, name);
         X509_set_issuer_name(cert, name);
+        X509_NAME_free(name);
 
         X509V3_CTX v3;
         X509V3_set_ctx_nodb(&v3);

@@ -11,13 +11,19 @@ endif()
 
 find_package(Threads REQUIRED)
 if(APPLE AND NOT OPENSSL_ROOT_DIR)
-  foreach(dir /opt/homebrew/opt/openssl@3 /usr/local/opt/openssl@3)
-    if(EXISTS ${dir})
+  foreach(dir /opt/homebrew/opt/openssl@3 /usr/local/opt/openssl@3 /opt/homebrew/opt/openssl /usr/local/opt/openssl)
+    if(EXISTS ${dir}/include/openssl/ssl.h)
       set(OPENSSL_ROOT_DIR ${dir})
+      break()
     endif()
   endforeach()
 endif()
-find_package(OpenSSL 3 REQUIRED)
+find_package(OpenSSL 3)
+if(NOT OPENSSL_FOUND)
+  message(FATAL_ERROR "OpenSSL 3 or newer was not found. Install it with "
+                      "'brew install openssl@3' (macOS) or 'sudo apt install libssl-dev' (Ubuntu/Debian), "
+                      "or pass -DOPENSSL_ROOT_DIR=/path/to/openssl.")
+endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options(-Wall -Wextra -Wpedantic)

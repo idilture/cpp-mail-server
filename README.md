@@ -29,6 +29,26 @@ git-ignored), so after every fresh clone run `./build/mail_server --make-cert` o
 Without it the server still starts, prints `TLS=off` and a warning, and `--tls` clients
 get `STARTTLS refused ... TLS not available`.
 
+### Running it on another computer
+
+The server and clients use POSIX sockets, so they build natively on **macOS and Linux**.
+Requirements: a C++17 compiler, CMake ≥ 3.16 and OpenSSL ≥ 3 (development headers).
+
+| System | Install once | Then |
+|---|---|---|
+| macOS | `xcode-select --install` and `brew install cmake openssl@3` | the commands above |
+| Ubuntu 22.04+ / Debian 12+ | `sudo apt install g++ cmake make libssl-dev` | the commands above |
+| Windows 10/11 | WSL2 with Ubuntu (`wsl --install`), then the Ubuntu line inside WSL | the commands above, inside WSL |
+| Any system with Docker | Docker Desktop only | `docker compose -f docker/compose.yaml build` |
+
+The Docker command compiles the project on Debian and runs all tests during the image
+build (no local compiler needed); `./scripts/docker_integration.sh` (macOS, Linux or
+WSL) additionally runs the client–server restart test in containers. A downloaded ZIP
+contains no build output, no mail data and no TLS certificate, so start with the
+commands above, including `--make-cert`. If CMake reports that OpenSSL was not found,
+install it as shown or pass `-DOPENSSL_ROOT_DIR=/path/to/openssl`. OpenSSL 3.x and 4.x
+both work.
+
 Default ports (bound to `127.0.0.1`): **SMTP 2525**, **POP3 2110**, **IMAP 2143**.
 Test accounts (fictional): `test/test`, `test1/test1`, `test2/test2`, `test3/test3`
 in domain `mail.local`. `config/accounts.conf` stores only a salted SHA-256 hash of
