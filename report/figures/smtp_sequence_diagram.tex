@@ -1,0 +1,71 @@
+\documentclass[border=4pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\newcommand{\code}[1]{\texttt{#1}}
+\tikzset{
+  head/.style={draw=violet!70!black, fill=violet!6, font=\sffamily\scriptsize, align=center, minimum width=2.6cm, minimum height=0.8cm},
+  life/.style={densely dashed, black!50},
+  call/.style={-{Stealth[length=4pt]}, black!80},
+  ret/.style={-{Stealth[length=4pt]}, dashed, black!60},
+  lab/.style={font=\sffamily\tiny, above, inner sep=1pt},
+  note/.style={font=\sffamily\tiny, inner sep=1pt},
+  frm/.style={draw=teal!60!black, thin},
+  tag/.style={font=\sffamily\tiny\bfseries, draw=teal!60!black, fill=teal!10, inner sep=2pt},
+  guard/.style={font=\sffamily\tiny, inner sep=1pt},
+}
+\begin{document}
+\begin{tikzpicture}
+\node[head] (c) at (0.0,0.55) {SMTP client\\\code{smtp\_client}};
+\draw[life] (c.south) -- (0.0,-12.82);
+\node[head] (h) at (6.2,0.55) {\code{SMTPHandler}\\(in \code{ClientSession})};
+\draw[life] (h.south) -- (6.2,-12.82);
+\node[head] (p) at (9.4,0.55) {\code{parseMessage}\\\code{SpamFilter}};
+\draw[life] (p.south) -- (9.4,-12.82);
+\node[head] (m) at (12.4,0.55) {\code{MailboxManager}};
+\draw[life] (m.south) -- (12.4,-12.82);
+\node[head] (s) at (15.4,0.55) {\code{MailboxStorage}\\(files)};
+\draw[life] (s.south) -- (15.4,-12.82);
+\node[head] (i) at (18.4,0.55) {\code{IMAPHandler}\\(client in \code{IDLE})};
+\draw[life] (i.south) -- (18.4,-12.82);
+\draw[ret] (6.2,-0.34) -- node[lab] {TCP connect to 2525 $\Rightarrow$ \code{220 mail.local Simple SMTP-like service ready}} (0.0,-0.34);
+\draw[call] (0.0,-0.68) -- node[lab] {\code{EHLO client.local}} (6.2,-0.68);
+\draw[ret] (6.2,-1.02) -- node[lab] {\code{250-mail.local Hello client.local, 250-SIZE 8388608, 250 STARTTLS}} (0.0,-1.02);
+\draw[call] (0.0,-1.77) -- node[lab] {\code{STARTTLS}} (6.2,-1.77);
+\draw[ret] (6.2,-2.11) -- node[lab] {\code{220 2.0.0 Ready to start TLS}} (0.0,-2.11);
+\draw[call] (0.0,-2.45) -- node[lab] {TLS handshake, certificate checked; then \code{EHLO} again} (6.2,-2.45);
+\draw[ret] (6.2,-2.79) -- node[lab] {\code{250 ...} (state reset to \code{Greeted})} (0.0,-2.79);
+\draw[frm] (-0.3,-1.22) rectangle (6.8,-2.99);
+\node[tag, anchor=north west] at (-0.3,-1.22) {opt};
+\node[guard, anchor=north west] at (0.45,-1.24) {[client started with \code{--tls}]};
+\draw[call] (0.0,-3.49) -- node[lab] {\code{MAIL FROM:<test@mail.local>}} (6.2,-3.49);
+\draw[ret] (6.2,-3.83) -- node[lab] {\code{250 2.1.0 Sender <test@mail.local> OK}} (0.0,-3.83);
+\draw[call] (0.0,-4.17) -- node[lab] {\code{RCPT TO:<test1@mail.local>}} (6.2,-4.17);
+\draw[ret] (6.2,-4.51) -- node[lab] {\code{250 2.1.5 Recipient <test1@mail.local> OK}} (0.0,-4.51);
+\draw[call] (0.0,-4.85) -- node[lab] {\code{DATA}} (6.2,-4.85);
+\draw[ret] (6.2,-5.19) -- node[lab] {\code{354 End data with <CR><LF>.<CR><LF>}} (0.0,-5.19);
+\draw[call] (0.0,-5.53) -- node[lab] {headers, body, Base64 parts, then \code{.}} (6.2,-5.53);
+\draw[call] (6.2,-5.87) -- node[lab] {\code{parseMessage(data)}} (9.4,-5.87);
+\draw[call] (9.4,-6.21) -- ++(0.35,0) -- ++(0,-0.2) -- (9.46,-6.41);
+\node[note, anchor=west] at (9.82,-6.31) {check \code{From}, MIME parts (else \code{554})};
+\draw[call] (6.2,-6.75) -- node[lab] {\code{analyze(subject, body)}} (9.4,-6.75);
+\draw[ret] (9.4,-7.09) -- node[lab] {\code{SpamResult} (score, rules)} (6.2,-7.09);
+\node[guard, anchor=west] at (6.5,-7.59) {[score $<$ threshold] folder = \code{INBOX}};
+\draw[frm, dashed] (5.9,-7.79) -- (10.4,-7.79);
+\node[guard, anchor=west] at (6.5,-8.09) {[score $\geq$ threshold] folder = \code{JUNK}};
+\draw[frm] (5.9,-7.29) rectangle (10.4,-8.34);
+\node[tag, anchor=north west] at (5.9,-7.29) {alt};
+\draw[call] (6.2,-9.04) -- node[lab] {\code{storeMessage(copy, raw)}} (12.4,-9.04);
+\draw[call] (12.4,-9.38) -- node[lab] {\code{allocateId}, \code{saveRaw} $\rightarrow$ \code{.eml}} (15.4,-9.38);
+\draw[call] (12.4,-9.72) -- node[lab] {lock, \code{saveMeta} $\rightarrow$ \code{.meta}} (15.4,-9.72);
+\draw[call] (12.4,-10.06) -- node[lab] {\code{notify(user)}: 1 byte on pipe} (18.4,-10.06);
+\draw[call] (18.4,-10.40) -- ++(0.35,0) -- ++(0,-0.2) -- (18.459999999999997,-10.60);
+\node[note, anchor=west] at (18.82,-10.50) {sends \code{* n EXISTS}};
+\draw[ret] (12.4,-10.94) -- node[lab] {true (copy committed)} (6.2,-10.94);
+\draw[frm] (5.9,-8.54) rectangle (20.6,-11.14);
+\node[tag, anchor=north west] at (5.9,-8.54) {loop};
+\node[guard, anchor=north west] at (6.65,-8.56) {[each recipient, then a \code{SENT} copy for a local sender]};
+\draw[ret] (6.2,-11.74) -- node[lab] {\code{250 2.0.0 OK queued as <id> (spam score 0.00/5.00)}} (0.0,-11.74);
+\draw[call] (0.0,-12.08) -- node[lab] {\code{QUIT}} (6.2,-12.08);
+\draw[ret] (6.2,-12.42) -- node[lab] {\code{221 2.0.0 mail.local closing connection}} (0.0,-12.42);
+\end{tikzpicture}
+\end{document}

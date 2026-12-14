@@ -1,0 +1,52 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Arial}
+\setmonofont{Menlo}[Scale=0.9]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,positioning,calc}
+\definecolor{navy}{HTML}{1B2D3F}
+\tikzset{
+  client/.style={rectangle, rounded corners=8pt, fill=navy, text=white, align=center, minimum width=4.2cm, minimum height=1.9cm, font=\large},
+  inner/.style={rectangle, rounded corners=8pt, draw=white, line width=1pt, text=white, align=center, minimum width=4.6cm, minimum height=2.3cm},
+  tag/.style={fill=navy, text=white, font=\scriptsize, inner sep=3pt, minimum width=4cm},
+  carr/.style={-{Stealth[length=9pt,width=7pt]}, navy, line width=1pt},
+  warr/.style={-{Stealth[length=9pt,width=7pt]}, white, line width=1pt},
+  wboth/.style={{Stealth[length=9pt,width=7pt]}-{Stealth[length=9pt,width=7pt]}, white, line width=1pt},
+}
+\begin{document}
+\begin{tikzpicture}
+
+\fill[navy, rounded corners=40pt] (-1,-15.2) rectangle (19,0);
+
+\node[client] (sc) at (2.5,4) {SMTP Client\\[3pt]\normalsize\texttt{smtp\_client [--tls]}};
+\node[client] (pc) at (9,4) {POP3 Client\\[3pt]\normalsize\texttt{pop3\_client [--tls]}};
+\node[client] (ic) at (15.5,4) {IMAP Client\\[3pt]\normalsize\texttt{imap\_client [--tls]}};
+
+\draw[carr] (sc.south) -- (3.6,0.05) node[pos=0.45, tag] {SMTP-like / TCP 2525 + STARTTLS};
+\draw[carr] (pc.south) -- (9,0.05) node[pos=0.45, tag] {POP3-like / TCP 2110 + STLS};
+\draw[carr] (ic.south) -- (14.4,0.05) node[pos=0.45, tag] {IMAP-like / TCP 2143 + STARTTLS};
+
+\node[text=white, font=\LARGE] at (9,-0.75) {C++ MAIL SERVER};
+\node[text=white, font=\large] at (9,-1.5) {\texttt{MailServer}: one accept thread per port, one \texttt{ClientSession} thread per connection};
+\node[text=white, font=\normalsize] at (9,-2.15) {\texttt{LineReader} CRLF framing $\cdot$ timeouts $\cdot$ optional TLS (\texttt{TlsChannel}, OpenSSL)};
+
+\node[inner] (sh) at (3,-4.3) {SMTP Handler\\[6pt]Command state machine\\[2pt]\small HELO/EHLO $\to$ MAIL $\to$ RCPT $\to$ DATA};
+\node[inner] (ph) at (9,-4.3) {POP3 Handler\\[6pt]Retrieval operations\\[2pt]\small DELE marks, QUIT $\to$ TRASH};
+\node[inner, minimum width=5cm] (ih) at (15,-4.3) {IMAP Handler\\[6pt]Folder / state operations\\[2pt]\small SELECT, STORE, MOVE, SEARCH, IDLE};
+
+\node[inner, minimum height=4.2cm, align=left] (mp) at (3,-9) {\hspace*{0.75cm}Message Processing\\[8pt]\textbullet\ Validation\\[5pt]\textbullet\ Spam Analysis (\texttt{SpamFilter})\\[5pt]\textbullet\ Attachments (MIME-like,\\\phantom{\textbullet\ }Base64)};
+\node[inner, minimum width=5.6cm, minimum height=2.6cm] (mm) at (10.5,-8.4) {Mailbox Manager\\[6pt]Storage / Retrieval / States\\[2pt]\small one \texttt{std::mutex} per mailbox $\cdot$ notify};
+\node[inner, minimum width=3.6cm, minimum height=2.6cm] (ac) at (16.4,-8.4) {Account Store\\[6pt]\small salted SHA-256\\\small password hashes};
+
+\node[cylinder, shape border rotate=90, draw=white, line width=1pt, text=white, align=center, minimum width=5.6cm, minimum height=3.3cm, aspect=0.25] (st) at (10.5,-12.9) {Persistent Storage\\[5pt]\small \texttt{<id>.eml} + \texttt{<id>.meta}\\[4pt]INBOX | SENT | JUNK | TRASH};
+
+\draw[warr] (sh.south) -- (mp.north);
+\draw[warr] (mp.east |- mm.west) -- (mm.west);
+\draw[wboth] (ph.south) -- ($(mm.north west)!0.3!(mm.north east)$);
+\draw[wboth] ($(ih.south)+(-1.2,0)$) -- ($(mm.north west)!0.75!(mm.north east)$);
+\draw[warr, dashed] ($(mm.north east)+(-0.3,0)$) -- node[below right, font=\small, text=white, pos=0.35, inner sep=2pt] {IDLE push} ($(ih.south)+(0.6,0)$);
+\draw[warr] ($(ih.south)+(1.8,0)$) -- node[right, font=\small, text=white, pos=0.5, align=left] {POP3/IMAP\\login} (ac.north);
+\draw[wboth] (mm.south) -- (st.north);
+
+\end{tikzpicture}
+\end{document}

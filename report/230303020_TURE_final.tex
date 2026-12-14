@@ -1,23 +1,21 @@
-\documentclass[12pt,oneside,a4paper]{article}
+\documentclass[12pt,oneside,a4]{article}
+% \documentclass[10pt,oneside,twocolumn,a4]{article}
 
-\usepackage{iftex}
-\ifXeTeX
-  \usepackage{fontspec}          % XeLaTeX / tectonic
-\else
-  \usepackage[utf8]{inputenc}    % pdfLaTeX (e.g. Overleaf default)
-  \usepackage[T1]{fontenc}
-  \usepackage{lmodern}
-\fi
-\usepackage{amssymb,amsmath,graphicx}
-\usepackage[usenames,dvipsnames]{xcolor}
+\usepackage[utf8]{inputenc}
+\usepackage{amssymb,amsmath,graphicx,psfrag}
+\usepackage[usenames]{color}
 \usepackage[english]{babel}
-\usepackage{fancyhdr,url,array,subfig,float,booktabs,multirow}
+\usepackage{fancyhdr,url,array,theorem,subfig,float}
 \usepackage{verbatim}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
-\usepackage[hidelinks]{hyperref}
+
+% \usepackage{draftcopy}
+\usepackage{bibentry}
+
+% Parboxes, 1,5cm, 2cm, 3cm och 4cm
+\newcommand{\parbx}[1]{\parbox{1cm}{\centering #1}}
+\newcommand{\parbxx}[1]{\parbox{2cm}{\centering #1}}
+\newcommand{\parbxxx}[1]{\parbox{3cm}{\centering #1}}
+\newcommand{\parbxxxx}[1]{\parbox{4cm}{\centering #1}}
 
 \pagestyle{fancy}
 \fancyfoot[C]{{\footnotesize Arel Üniversitesi, Müh. Mim Fak. Bilgisayar Mühendisliği. Türkoba Mahallesi, Erguvan Sokak, No:26, K 34537, Tepekent – Büyükçekmece,
@@ -25,329 +23,177 @@
 \fancyhead[L]{\includegraphics[height=1.1cm]{arel_logo}}
 \fancyhead[R]{\thepage}
 \renewcommand{\headrulewidth}{0pt}
-\setlength{\headheight}{34pt}
 
-\graphicspath{{./figures/}{./}}
+\graphicspath{{./figures/}}
 
 \setlength{\parindent}{0cm}
-\setlength{\parskip}{0.6\baselineskip}
+\setlength{\parskip}{\baselineskip}
 \addtolength{\voffset}{-1cm}
 \addtolength{\hoffset}{-1cm}
 \addtolength{\textwidth}{1.5cm}
 \addtolength{\headwidth}{1cm}
 \addtolength{\textheight}{2.8cm}
 
-\newcommand{\code}[1]{\texttt{#1}}
+\def\bi{\begin{itemize}}
+\def\ei{\end{itemize}}
 
-\title{Design and Implementation of a Multi-Client E-mail System Based on SMTP, POP3, and IMAP Concepts\\[4pt]\large Final Report}
-\author{İdil Türe (230303020)\\Bilgisayar Mühendisliği/Computer Engineering}
-\date{November 2026}
+
+\title{Design and Implementation of a Multi-Client E-mail System Based on SMTP, POP3, and IMAP Concepts\\ \large Final Project Report }
+\author{İdil Türe (230303020)\\ Computer Engineering}
 
 \begin{document}
+\bibliographystyle{ieeetr}
+\nobibliography{IEEEabrv,ball_bearings,pxp_bibliography}
 
 \maketitle
 \thispagestyle{fancy}
 
 \begin{abstract}
-This report presents the completed multi-client e-mail system proposed for BLM431 Computer Networks. The system is written entirely in C++17 with POSIX TCP sockets and no e-mail libraries; OpenSSL is used only for the optional TLS layer. A concurrent server exposes separate ports for simplified SMTP-, POP3- and IMAP-like protocols, runs every connection in its own \code{std::thread}, and protects persistent per-user \code{INBOX}, \code{SENT}, \code{JUNK} and \code{TRASH} folders with per-mailbox mutexes. Incoming messages are validated, scored by a transparent rule-based spam filter and may carry Base64 attachments in a simplified MIME-like format. All three protocols can upgrade a connection to TLS with STARTTLS, which the proposal had listed as future work. 57 automated C++ tests and a Docker-based restart test pass. Over loopback on an Apple M3, all 1\,440 measured submissions (1\,KB--1\,MB, 1--20 concurrent clients) succeeded; the mean transfer time of a 1\,MB message rose from 34\,ms (1 client) to 125\,ms (20 clients) while aggregate throughput reached about 150\,MB/s. On a 40-message synthetic evaluation set the spam filter achieved a precision of 0.929 and a recall of 0.650.
+
+This project is a local multi-client e-mail system written in C++17 with POSIX TCP sockets and no e-mail libraries; OpenSSL is used only for the optional TLS layer. One concurrent server listens on three ports for simplified SMTP-, POP3- and IMAP-like protocols, runs every connection in its own \texttt{std::thread} and stores mail persistently in per-user \texttt{INBOX}, \texttt{SENT}, \texttt{JUNK} and \texttt{TRASH} folders, each mailbox protected by its own mutex. Incoming messages are validated, scored by a rule-based spam filter and may carry Base64 attachments in a simplified MIME-like format. Beyond the proposal, all three protocols can switch a connection to TLS with STARTTLS, and IMAP \texttt{IDLE} pushes new mail to a waiting client. All 57 C++ tests and a Docker restart test passed. Over loopback, all 1\,440 measured submissions (1\,KB--1\,MB, 1--20 clients) succeeded; a 1\,MB message took 34\,ms with one client and 125\,ms with 20, while the aggregate throughput reached about 150\,MB/s. On a 40-message evaluation set the spam filter reached a precision of 0.929 and a recall of 0.650.
+
+
 \end{abstract}
 
 \newpage
-
 \section{Introduction}
 \label{sec:Intro}
 
-Electronic mail uses SMTP to transfer messages and POP3 or IMAP to access mailboxes \cite{smtp,pop3,imap}. The goal of this project was to implement simplified versions of these application-layer protocols in C++ on top of TCP sockets, without existing e-mail libraries \cite{lecture_application}, and to evaluate correctness and performance experimentally.
+Electronic mail uses SMTP to transfer messages and POP3 or IMAP to read them \cite{smtp,pop3,imap}. All three run over TCP, which delivers an ordered byte stream but no message boundaries, so every command and message must be framed by the protocol itself \cite{tanenbaum,lecture_transport}. A mail server is also shared: several clients may read, move and delete messages of the same mailbox at the same moment, and without synchronization one update can overwrite another. The proposal set these goals: separate ports for the three protocols, one thread per client, a lock per mailbox, persistent folders, an SMTP state machine, POP3 retrieval with deletion to \texttt{TRASH}, IMAP-like folder operations, spam routing, attachments, logging, and functional, performance and spam tests \cite{lecture_application}. All of them were implemented, and TLS, listed as future work, was added.
 
-Every item promised in the proposal has been implemented: separate protocol ports, thread-per-session concurrency, per-mailbox locking, persistent folders, the SMTP state machine, POP3 retrieval with deferred deletion to \code{TRASH}, IMAP-like folder operations, validation, spam routing, attachments, logging, CMake and Docker support, functional tests, performance measurements and spam evaluation. TLS, which the proposal named as future work, has also been added. The final architecture is shown in Fig.~\ref{fig:system_architecture}; compared with the proposal it adds explicit \code{ClientSession} threads, a storage layer split into immutable message files and small metadata records, and a client library shared by the command-line clients, the tests and the benchmark. The complete source code, a protocol specification, a requirements traceability matrix and the raw measurement data accompany this report.
-
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  font=\footnotesize,
-  box/.style={draw, rounded corners=2pt, align=center, minimum height=0.8cm, fill=white},
-  client/.style={box, fill=blue!8, minimum width=2.4cm},
-  handler/.style={box, fill=orange!12, minimum width=2.4cm},
-  svc/.style={box, fill=green!10, minimum width=3.2cm},
-  arr/.style={-{Stealth[length=2mm]}, thick}
-]
-\node[client] (sc) at (0,0) {SMTP client\\\code{smtp\_client}};
-\node[client] (pc) at (4,0) {POP3 client\\\code{pop3\_client}};
-\node[client] (ic) at (8,0) {IMAP client\\\code{imap\_client}};
-
-\node[box, minimum width=10.8cm, fill=gray!8] (srv) at (4,-1.9) {\textbf{MailServer}: listeners on 2525 / 2110 / 2143, one accept thread per port, connection limit};
-\node[box, minimum width=10.8cm, fill=gray!8] (ses) at (4,-3.1) {\textbf{ClientSession} (one \code{std::thread} per connection): \code{LineReader} framing, \code{sendAll}, timeouts};
-
-\node[handler] (sh) at (0,-4.5) {\code{SMTPHandler}\\state machine};
-\node[handler] (ph) at (4,-4.5) {\code{POP3Handler}\\deferred \code{DELE}};
-\node[handler] (ih) at (8,-4.5) {\code{IMAPHandler}\\tags, \code{SELECT}, \code{MOVE}};
-
-\node[svc] (mp) at (0,-6.2) {Message processing\\validation $\cdot$ \code{SpamFilter}\\MIME-like parser $\cdot$ Base64};
-\node[svc, minimum width=5.6cm] (mm) at (6,-6.2) {\code{MailboxManager}\\one \code{std::mutex} + index per mailbox\\store $\cdot$ read $\cdot$ flag $\cdot$ move $\cdot$ commit};
-\node[svc, minimum width=5.6cm, fill=yellow!12] (st) at (6,-8.0) {\code{MailboxStorage} (files)\\\code{users/<user>/<id>.eml} + \code{<id>.meta}\\folders: INBOX $\cdot$ SENT $\cdot$ JUNK $\cdot$ TRASH};
-
-\draw[arr] (sc) -- node[left]{TCP 2525} (sc|-srv.north);
-\draw[arr] (pc) -- node[left]{TCP 2110} (pc|-srv.north);
-\draw[arr] (ic) -- node[left]{TCP 2143} (ic|-srv.north);
-\draw[arr] (srv) -- (ses);
-\draw[arr] (sh|-ses.south) -- (sh);
-\draw[arr] (ph|-ses.south) -- (ph);
-\draw[arr] (ih|-ses.south) -- (ih);
-\draw[arr] (sh) -- (mp);
-\draw[arr] (sh.south east) -- (mm.north west);
-\draw[arr] (ph) -- (ph|-mm.north);
-\draw[arr] (ih) -- (ih|-mm.north);
-\draw[arr] (mm) -- (st);
-\end{tikzpicture}
-\caption{Final architecture of the multi-client e-mail system.}
-\label{fig:system_architecture}
-\end{figure}
 
 \section{Procedure}
 
-The system was implemented and tested on a MacBook Pro (Apple M3, 8\,GB RAM, macOS 27.2, arm64) with Apple clang 21 and CMake 4.4; Docker images use Debian bookworm with GCC.
+\begin{enumerate}
+\setlength{\itemsep}{0pt}
+\item \textbf{Architecture.} \texttt{MailServer} binds three listening sockets (\texttt{127.0.0.1}, ports 2525, 2110 and 2143) and runs one accept thread per port (Figure~\ref{fig:arch}). Each connection gets a \texttt{ClientSession} in its own \texttt{std::thread} with its own protocol handler, so session states are independent. Threads are tracked and joined; \texttt{stop()} wakes blocked sessions with \texttt{shutdown()}, and a limit of 64 connections rejects extra clients with a busy reply. \texttt{LineReader} builds CRLF lines from any sequence of \texttt{recv()} calls, so split and joined commands both work; lines over 8\,KB and sessions idle for 300\,s are closed, and \texttt{sendAll()} repeats \texttt{send()} until every byte is written.
+\item \textbf{Class design.} Figure~\ref{fig:uml} shows the final classes. Two classes of the proposal were replaced: the attachment handler by the functions \texttt{parseMessage} and \texttt{encodeBase64}, and the message class by the record \texttt{MessageMeta}. New are the session and framing classes (\texttt{ClientSession}, \texttt{LineReader}), the shared \texttt{ServerContext}, an account store with SHA-256, and later two TLS classes for STARTTLS and \texttt{MailboxWatch} for IDLE. The three handlers derive from the abstract \texttt{ProtocolHandler} and share one \texttt{ServerContext}.
+\item \textbf{Protocols.} Table~\ref{tab:commands} lists the commands. \texttt{SMTPHandler} is a state machine (\texttt{Connected} $\to$ \texttt{Greeted} $\to$ \texttt{MailFrom} $\to$ \texttt{RcptTo} $\to$ \texttt{Data}); a command in the wrong state returns 503, a syntax error 501 and an unknown local user 550. In POP3, \texttt{DELE} only marks a message; a successful \texttt{QUIT} moves the marked messages to \texttt{TRASH}, while \texttt{RSET} or a disconnect discards the marks. The IMAP-like handler uses tagged commands; \texttt{SEARCH} combines its keys with AND.
+\item \textbf{Storage.} Each message copy is an immutable \texttt{<id>.eml} file and a small \texttt{<id>.meta} record (owner, folder, envelope, subject, read flag, spam score and rules, attachment list). Both are written to a temporary name and renamed; the \texttt{.meta} rename is the commit point. A move or flag change rewrites only the \texttt{.meta} file. Ids come from a counter that reserves blocks of 64, so they may be skipped after a restart but are never reused. A local sender gets a \texttt{SENT} copy, and if any copy fails the stored ones are removed and 451 is returned.
+\item \textbf{Security and processing.} Passwords are stored as salted SHA-256 hashes \cite{sha} and compared in constant time; SHA-256 is our own code, checked with the official test vectors. User names, folders and attachment names are checked against path traversal, and passwords are masked in the logs. A message must have a valid \texttt{From}, correct multipart boundaries and Base64 \cite{mime,base64}, at most 8\,MiB and at most 50 recipients; otherwise it gets 554, 552 or 452.
+\item \textbf{STARTTLS and IDLE.} \texttt{STARTTLS} (SMTP, IMAP) and \texttt{STLS} (POP3) switch the open connection to TLS 1.2 or 1.3 with OpenSSL \cite{starttls,tlsimap,tls13}. \texttt{mail\_server --make-cert} creates a self-signed test certificate, clients check the certificate and the host name, and with \texttt{require\_tls} the server refuses logins and \texttt{MAIL} on plain connections. A small relay, \texttt{wire\_tap}, prints the bytes on the wire: without TLS the password is readable, after STARTTLS only ciphertext is seen. With \texttt{IDLE} \cite{idle} the server tells a waiting IMAP client about new mail, deletions and flag changes as they happen.
+\item \textbf{Build and tests.} CMake builds a core library, the server, three command-line clients, a benchmark tool, a spam evaluation tool and the tests (about 5\,500 lines of C++ and 1\,500 lines of tests). Docker is used only to build and test; the server runs natively. The 25 unit tests and 32 integration tests start a real server on free ports with a temporary data folder.
+\end{enumerate}
 
-\begin{itemize}
-  \item \textbf{Server and concurrency:} \code{MailServer} binds three listening sockets (default \code{127.0.0.1}, ports 2525, 2110, 2143). One accept thread per port polls its socket with a 200\,ms timeout and starts a \code{ClientSession} in a new \code{std::thread} for every connection; each session owns its own protocol handler, so session states are independent \cite{lecture_transport}. Threads are tracked and joined; \code{stop()} wakes blocked sessions with \code{shutdown()}. A configurable limit (64) rejects extra connections with a protocol-specific busy reply.
-
-  \item \textbf{Framing:} \code{LineReader} accumulates bytes from \code{recv()} and extracts CRLF-terminated lines, so split and coalesced commands are handled; lines longer than 8\,KB and idle sessions (300\,s) are closed. \code{sendAll()} repeats \code{send()} until every byte is written, and \code{SIGPIPE} is disabled (\code{SO\_NOSIGPIPE} on macOS, \code{MSG\_NOSIGNAL} on Linux).
-
-  \item \textbf{Development environment:} CMake builds a core library (\code{mailcore}), the server, three clients, the benchmark and the tests. Docker is used only for building and testing; the server runs natively.
-\end{itemize}
-
-\begin{figure}[H]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth, height=.27\textheight, keepaspectratio]{uml_class_diagram.pdf}
-\caption{UML class diagram from the proposal. The implementation keeps these classes and responsibilities and adds the details listed in the text (message bodies, attachments, ownership, folder field, \code{ClientSession} threads).}
-\label{fig:class_diagram}
+\includegraphics[height=8.6cm]{system_architecture_final}
+\caption{Final system architecture.}
+\label{fig:arch}
 \end{figure}
 
-\begin{itemize}
-  \item \textbf{SMTP:} \code{SMTPHandler} is a state machine (\code{Connected} $\rightarrow$ \code{Greeted} $\rightarrow$ \code{MailFrom} $\rightarrow$ \code{RcptTo} $\rightarrow$ \code{Data}) for \code{HELO/EHLO}, \code{MAIL FROM}, \code{RCPT TO}, \code{DATA}, \code{RSET}, \code{NOOP} and \code{QUIT} \cite{smtp}. Commands in the wrong state return \code{503}, syntax errors \code{501}, unknown local users \code{550}. After the end marker the message is un-dot-stuffed, validated, scored and stored; the final \code{250} is sent only after every copy is committed (Fig.~\ref{fig:smtp_sequence}). On a storage error already stored copies are rolled back and \code{451} is returned.
-\end{itemize}
-
-\begin{figure}[H]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=.72\textwidth]{smtp_sequence_diagram.pdf}
-\caption{SMTP submission sequence (unchanged from the proposal; implemented exactly in this order).}
-\label{fig:smtp_sequence}
+\includegraphics[width=\textwidth]{uml_class_diagram}
+\caption{UML class diagram of the final implementation (main members only); green classes were added for STARTTLS and IDLE.}
+\label{fig:uml}
 \end{figure}
 
-\begin{itemize}
-  \item \textbf{Mailboxes and persistence:} a mailbox is one user's set of folders. Each message copy is stored as an immutable \code{<id>.eml} file (raw bytes) and a small \code{<id>.meta} record with length-prefixed fields: owner, folder, envelope, subject, read flag, spam score and rule breakdown, and attachment metadata. Both files are written to a temporary name and atomically renamed; the \code{.meta} rename is the commit point. Moving a message or changing its flag rewrites only the \code{.meta} record. Message ids come from a counter that reserves blocks of 64 ids: the end of the block is written to \code{data/next\_id} before its first id is used, so ids may be skipped after a restart but are never reused. A local sender also receives a \code{SENT} copy; all copies share one delivery id.
-
-  \item \textbf{POP3 and IMAP:} POP3 supports \code{USER}, \code{PASS}, \code{STAT}, \code{LIST}, \code{UIDL}, \code{RETR}, \code{DELE}, \code{RSET} and \code{QUIT} on a session snapshot of \code{INBOX} \cite{pop3}. \code{DELE} only marks a message; a successful \code{QUIT} moves the marked messages to \code{TRASH} under the mailbox lock, while \code{RSET} or a disconnect discards the marks. The IMAP-like handler uses tagged commands \code{LOGIN}, \code{LIST}, \code{STATUS}, \code{SELECT}, \code{FETCH} (\code{SUMMARY}, \code{FLAGS}, \code{BODY}), \code{STORE $\pm$FLAGS (\textbackslash Seen)}, \code{MOVE}, \code{SEARCH} (by read flag, sender or subject, keys combined with AND), \code{IDLE}, \code{NOOP} and \code{LOGOUT} \cite{imap}. With \code{IDLE} the server pushes new mail, deletions and flag changes to a waiting client instead of letting it poll: the session thread waits with \code{poll()} on the client socket and on a pipe that \code{MailboxManager} signals after every change to that user's mailbox. Both handlers use the same \code{MailboxManager}, so committed POP3 deletions are immediately visible in IMAP's \code{TRASH}.
-
-  \item \textbf{Synchronization:} each mailbox has one \code{std::mutex}. Every operation locks exactly one mailbox, which rules out lock-ordering deadlocks; socket I/O and the large \code{.eml} write happen outside the lock. A move only succeeds if the message is still in the folder the client selected (checked under the lock).
-
-  \item \textbf{Security and processing:} authentication uses local test accounts whose passwords are stored only as salted SHA-256 hashes (\code{user:sha256:salt:hash}); SHA-256 is implemented in the project, checked against the standard test vectors, and hashes are compared in constant time. Usernames, folders and attachment file names are validated to prevent path traversal, and passwords are masked in logs. Messages are validated (header syntax, valid \code{From}, multipart boundaries, Base64, size $\le$ 8\,MiB) and classified as \code{INBOX} or \code{JUNK}. Attachments use \code{multipart/mixed} parts with Base64 bodies \cite{mime}.
-
-  \item \textbf{STARTTLS:} \code{STARTTLS} (SMTP, IMAP) and \code{STLS} (POP3) upgrade the existing TCP connection to TLS 1.2 or 1.3 using OpenSSL \cite{starttls}. The handler answers in plain text, \code{ClientSession} runs the handshake on the same socket, and from then on \code{LineReader} and all replies go through the TLS channel, so the protocol code is unchanged. Bytes received between the STARTTLS command and the handshake are discarded and the protocol state is reset (SMTP requires a new \code{EHLO}); this prevents plain-text command injection into the encrypted session. Clients verify the server certificate and host name. \code{mail\_server --make-cert} creates a self-signed EC P-256 test certificate for \code{localhost} and \code{127.0.0.1}; with \code{require\_tls} the server refuses \code{LOGIN}, \code{USER}/\code{PASS} and \code{MAIL} on unencrypted connections. A small relay, \code{wire\_tap}, prints the bytes on the wire: without TLS the password and the message are readable, with TLS only ciphertext follows the upgrade.
-
-  \item \textbf{Testing:} 25 unit tests (Base64, SHA-256, TLS certificates, accounts, MIME-like parsing, dot-stuffing, spam rules, metadata records, storage reload, id blocks, TCP framing over socket pairs, IMAP parsing, sanitisation) and 32 integration tests that start a real server on ephemeral ports with a temporary data directory. A Docker Compose setup runs the server and a separate C++ tester container on a named volume, destroys and re-creates the server container, and verifies the stored state.
-\end{itemize}
+\begin{table}[!htb]
+\centering\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.3cm}|>{\raggedright\arraybackslash}p{11.9cm}|}
+\hline
+Protocol & Commands \\ \hline
+SMTP (2525) & HELO/EHLO, MAIL FROM, RCPT TO, DATA, RSET, NOOP, QUIT, STARTTLS \\ \hline
+POP3 (2110) & USER, PASS, STAT, LIST, UIDL, RETR, DELE, RSET, NOOP, QUIT, CAPA, STLS \\ \hline
+IMAP (2143) & LOGIN, LIST, STATUS, SELECT, FETCH (SUMMARY, FLAGS, BODY), STORE $\pm$FLAGS (\textbackslash Seen), MOVE, SEARCH (ALL, SEEN, UNSEEN, FROM, SUBJECT), IDLE, NOOP, CLOSE, LOGOUT, CAPABILITY, STARTTLS \\ \hline
+\end{tabular}
+\caption{Commands supported by the three protocol handlers.}
+\label{tab:commands}
+\end{table}
 
 \section{Theory}
 \label{sec:theory}
 
-TCP provides a reliable, ordered byte stream but no message boundaries, so each protocol needs explicit framing: CRLF-terminated command lines, the \code{"."} end marker with dot-stuffing for SMTP \code{DATA} and POP3 multi-line replies, and IMAP literals \code{\{n\}} that announce an exact byte count \cite{tanenbaum}. Each connection carries its own protocol state, which is why every session has its own handler object.
+\textbf{Framing.} TCP keeps no message boundaries, so each protocol marks them itself: commands end with CRLF, SMTP \texttt{DATA} and POP3 multi-line replies end with a line holding only ``.'' (with dot-stuffing), and IMAP literals \texttt{\{n\}} give an exact byte count \cite{tanenbaum}. Each connection has its own protocol state, which is why every session has its own handler object.
 
-SMTP submits messages, POP3 downloads them from \code{INBOX}, and IMAP manages them on the server. Only selected behaviours are implemented; for example, standard POP3 deletes permanently and locks the maildrop, while this project moves deleted messages to \code{TRASH} and allows concurrent sessions.
+\textbf{Submission.} Figure~\ref{fig:seq} shows one SMTP submission with the server's real replies. After the end marker the message is parsed and scored, and one copy is stored per recipient. The final 250 is sent only after every copy is committed, so an accepted message is never lost by a crash after the reply.
 
-Without synchronization, two sessions changing the same mailbox could interleave and lose updates (a race condition). The per-mailbox mutex makes every update of the in-memory index and its metadata file atomic with respect to other sessions. Because no thread ever holds two mailbox locks, the circular wait needed for a deadlock cannot occur.
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{smtp_sequence_diagram}
+\caption{SMTP submission with optional STARTTLS and the IDLE notification of a waiting IMAP client.}
+\label{fig:seq}
+\end{figure}
 
-Base64 maps every 3 bytes to 4 printable characters, an expansion of $4/3$ (plus line breaks every 76 characters, about 36.8\,\% in total); it is an encoding, not encryption. The spam score of a message with subject and body text $x$ is
-\[
-S(x) = w_k \min(k, c_k) + w_l \min(l, c_l) + w_u\, r\, [\,r \ge r_0\,] + w_p \min(p, c_p),
-\]
-where $k$, $l$ and $p$ count keyword hits, links and punctuation signals, and $r$ is the uppercase ratio (applied only with at least 20 letters). With the defaults $w_k=1.5$, $w_l=1.0$, $w_u=4.0$, $w_p=0.5$, $r_0=0.4$ and threshold $T=5.0$, a message goes to \code{JUNK} when $S \ge T$.
+\textbf{Synchronization.} Without a lock, two sessions changing the same mailbox could interleave and lose an update. Each mailbox has one \texttt{std::mutex}, and every operation locks exactly one mailbox, so the circular wait needed for a deadlock cannot occur \cite{coffman}. Socket I/O and the large \texttt{.eml} write happen outside the lock, and a move succeeds only if the message is still in the folder the client selected.
+
+\textbf{Spam score.} For subject and body text $x$,
+$S(x) = w_k \min(k, c_k) + w_l \min(l, c_l) + w_u\, r\, [\,r \ge r_0\,] + w_p \min(p, c_p)$,
+where $k$, $l$ and $p$ count keyword hits, links and punctuation signals, and $r$ is the uppercase ratio (used only with at least 20 letters). With $w_k=1.5$, $w_l=1.0$, $w_u=4.0$, $w_p=0.5$, $r_0=0.4$ and threshold $T=5.0$, a message goes to \texttt{JUNK} when $S \ge T$. Base64 turns every 3 bytes into 4 characters, so an attachment grows by about 37\% with line breaks; it is an encoding, not encryption.
+
+\textbf{TLS upgrade and push.} STARTTLS starts in plain text, so an attacker could append commands after it that the server would read as if they were encrypted. The server therefore discards every byte received before the handshake and resets the protocol state (SMTP needs a new \texttt{EHLO}). For IDLE, the session thread waits with \texttt{poll()} on the client socket and on a pipe; \texttt{MailboxManager} writes one byte to that pipe after every change to the user's mailbox, which wakes the thread without polling the disk.
 
 \section{Results}
-\label{sec:results}
 
-\subsection{Functional verification}
+All 57 C++ tests pass natively (macOS, clang) and in the Docker build (Linux, GCC); Table~\ref{tab:tests} gives the tests planned in the proposal.
 
-All 57 C++ tests pass natively (macOS, clang) and inside the Docker build stage (Linux, GCC). Among other things they verify invalid SMTP sequences (replies \code{503}, \code{501} and \code{550}), split and pipelined TCP input, overlong lines, rejection of malformed and oversized messages, POP3 deletion on \code{QUIT} (visible in IMAP \code{TRASH}) and its cancellation by \code{RSET}, disconnect or server shutdown, IMAP flag updates, moves and searches, \code{IDLE} push notifications, STARTTLS in all three protocols (including rejection of an untrusted certificate and of commands injected before the handshake), mailbox isolation between users, spam routing, byte-exact attachments (binary data, null bytes, empty file, all padding cases), and persistence of folders, flags, scores and attachments across restarts. Under contention (20 clients $\times$ 5 messages to one mailbox; concurrent IMAP moves, POP3 deletions, flag updates and new deliveries) no message was lost or duplicated, all ids were unique, and the on-disk state matched memory after a restart. The Docker test also passed: after the server container was destroyed and re-created, all expected messages, flags, scores and attachment bytes were present, and POP3 and IMAP returned identical bytes.
-
-\subsection{Performance}
-
-The benchmark ran natively in a Release build over loopback, with the server and the clients on the same machine. Payloads were 1\,000, 10\,000, 100\,000 and 1\,000\,000 bytes (decimal KB/MB), producing messages of 1\,181 to 1\,000\,184 bytes. For each of the 16 combinations of payload size and client count there was one discarded warm-up run and 10 measured runs; in every run all clients started together at a barrier. The \emph{transfer time} is measured from the first byte of message content after the \code{354} reply until the final \code{250}, so it includes server-side parsing, spam scoring and persistence. All 1\,440 submissions succeeded. Throughput is computed as $\text{Message Size}/\text{Transfer Time}$ per message; the aggregate throughput is the total payload of a run divided by its wall-clock duration.
-
-\begin{table}[H]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{rr rrr r r r}
-\toprule
-Payload & Clients & Mean (ms) & Median & p95 & Session (ms) & Per-msg MB/s & Aggregate MB/s \\
-\midrule
-1 KB   & 1  & 0.39   & 0.38   & 0.44   & 0.66   & 2.56  & 1.51 \\
-       & 5  & 0.76   & 0.70   & 1.43   & 1.25   & 1.50  & 3.17 \\
-       & 10 & 1.23   & 1.24   & 1.90   & 2.15   & 0.93  & 3.61 \\
-       & 20 & 2.85   & 2.53   & 6.72   & 4.28   & 0.47  & 3.33 \\
-\midrule
-10 KB  & 1  & 0.75   & 0.73   & 0.83   & 0.85   & 13.45 & 11.73 \\
-       & 5  & 1.24   & 1.24   & 1.56   & 1.48   & 8.34  & 28.17 \\
-       & 10 & 2.03   & 2.06   & 2.88   & 2.61   & 5.28  & 30.24 \\
-       & 20 & 3.43   & 3.54   & 4.81   & 4.83   & 3.19  & 31.51 \\
-\midrule
-100 KB & 1  & 3.77   & 3.78   & 3.86   & 3.95   & 26.54 & 25.30 \\
-       & 5  & 4.57   & 4.44   & 5.37   & 5.07   & 22.05 & 86.14 \\
-       & 10 & 6.55   & 6.49   & 8.64   & 7.47   & 15.95 & 105.01 \\
-       & 20 & 13.38  & 13.38  & 18.33  & 15.30  & 8.02  & 109.23 \\
-\midrule
-1 MB   & 1  & 33.94  & 33.91  & 34.22  & 34.26  & 29.47 & 29.19 \\
-       & 5  & 41.34  & 41.00  & 45.50  & 41.87  & 24.27 & 110.15 \\
-       & 10 & 58.27  & 58.50  & 65.35  & 59.25  & 17.27 & 152.31 \\
-       & 20 & 125.19 & 124.21 & 146.65 & 127.00 & 8.08  & 148.34 \\
-\bottomrule
+\begin{table}[!htb]
+\centering\small
+\begin{tabular}{|l|>{\raggedright\arraybackslash}p{5.2cm}|>{\raggedright\arraybackslash}p{7.9cm}|}
+\hline
+Test & Case & Result \\ \hline
+T1 & Invalid command order and input & 503, 501 and 550 replies; malformed or oversized mail rejected with 554/552 \\ \hline
+T2 & Split and pipelined TCP input & commands sent byte by byte or joined in one packet are all parsed correctly \\ \hline
+T3 & 20 clients $\times$ 5 mails to one mailbox, with moves, deletes and flag changes & no message lost or duplicated, all ids unique, disk equal to memory after restart \\ \hline
+T4 & Restart and Docker container rebuild & all folders, flags, scores and attachments present; POP3 and IMAP return identical bytes \\ \hline
+T5 & POP3 \texttt{DELE} + \texttt{QUIT}, \texttt{RSET}, disconnect & message moved to \texttt{TRASH} and seen in IMAP; \texttt{RSET} or disconnect keeps it \\ \hline
+T6 & Attachment integrity & binary data, null bytes, empty file and all padding cases are byte-identical \\ \hline
+T7 & Spam routing & spam goes to \texttt{JUNK}; with threshold 100 the same mail goes to \texttt{INBOX} \\ \hline
+T8 & STARTTLS & encrypted on all three ports; untrusted certificate and injected commands rejected \\ \hline
+T9 & IMAP \texttt{IDLE} & new mail, flag changes and POP3 deletions pushed without polling \\ \hline
 \end{tabular}
-\caption{Transfer time (DATA content $\rightarrow$ \code{250}) and throughput; 10 runs per configuration, $n = 10\times$clients samples, 0 failures. ``Session'' is connect $\rightarrow$ \code{250}.}
+\caption{Planned tests and measured results.}
+\label{tab:tests}
+\end{table}
+
+The benchmark ran natively in a Release build over loopback on an Apple M3. For each payload and client count there was one warm-up run and 10 measured runs; the transfer time is measured from the first byte after the 354 reply to the final 250, so it includes parsing, spam scoring and storage. Throughput is message size divided by transfer time; the aggregate throughput is the total payload of a run divided by its duration (Table~\ref{tab:bench}).
+
+\begin{table}[!htb]
+\centering\small
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+Payload & 1 client & 5 clients & 10 clients & 20 clients \\ \hline
+1 KB & 0.39 / 1.5 & 0.76 / 3.2 & 1.23 / 3.6 & 2.85 / 3.3 \\ \hline
+10 KB & 0.75 / 11.7 & 1.24 / 28.2 & 2.03 / 30.2 & 3.43 / 31.5 \\ \hline
+100 KB & 3.77 / 25.3 & 4.57 / 86.1 & 6.55 / 105.0 & 13.38 / 109.2 \\ \hline
+1 MB & 33.94 / 29.2 & 41.34 / 110.2 & 58.27 / 152.3 & 125.19 / 148.3 \\ \hline
+\end{tabular}
+\caption{Mean transfer time (ms) / aggregate throughput (MB/s); 1\,440 submissions, 0 failures.}
 \label{tab:bench}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}
-\begin{axis}[
-  width=0.49\textwidth, height=6cm,
-  xlabel={Concurrent clients}, ylabel={Mean transfer time (ms)},
-  ymode=log, ymax=2000, xtick={1,5,10,20}, grid=both, grid style={gray!20},
-  legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west},
-  tick label style={font=\footnotesize}, label style={font=\footnotesize}]
-\addplot[mark=o, blue] coordinates {(1,0.3932) (5,0.7627) (10,1.229) (20,2.848)};
-\addplot[mark=square, red] coordinates {(1,0.7464) (5,1.236) (10,2.033) (20,3.429)};
-\addplot[mark=triangle, OliveGreen] coordinates {(1,3.769) (5,4.57) (10,6.552) (20,13.38)};
-\addplot[mark=diamond, black] coordinates {(1,33.94) (5,41.34) (10,58.27) (20,125.2)};
-\legend{1 KB, 10 KB, 100 KB, 1 MB}
-\end{axis}
-\end{tikzpicture}
-\hfill
-\begin{tikzpicture}
-\begin{axis}[
-  width=0.49\textwidth, height=6cm,
-  xlabel={Concurrent clients}, ylabel={Aggregate throughput (MB/s)},
-  ymode=log, ymin=0.05, ymax=400, xtick={1,5,10,20}, grid=both, grid style={gray!20},
-  legend style={font=\scriptsize, at={(0.98,0.02)}, anchor=south east},
-  tick label style={font=\footnotesize}, label style={font=\footnotesize}]
-\addplot[mark=o, blue] coordinates {(1,1.507) (5,3.175) (10,3.611) (20,3.326)};
-\addplot[mark=square, red] coordinates {(1,11.73) (5,28.17) (10,30.24) (20,31.51)};
-\addplot[mark=triangle, OliveGreen] coordinates {(1,25.3) (5,86.14) (10,105) (20,109.2)};
-\addplot[mark=diamond, black] coordinates {(1,29.19) (5,110.2) (10,152.3) (20,148.3)};
-\legend{1 KB, 10 KB, 100 KB, 1 MB}
-\end{axis}
-\end{tikzpicture}
-\caption{Left: mean transfer time per message. Right: aggregate throughput of all concurrent clients (log scales).}
-\label{fig:bench}
-\end{figure}
+Small messages cost almost the same time (about 0.4\,ms for 1\,KB), spent on creating two files and two renames, so their throughput is low. For 1\,MB the time grows with size, and parsing, spam scoring and the file write dominate. With more clients each message waits longer, but the aggregate throughput rises to about 150\,MB/s and flattens between 10 and 20 clients, when the CPU and the disk are busy. Reserving ids in blocks of 64 instead of writing the counter for every message raised small-message throughput by 9--28\%.
 
-For small messages, the cost per message is nearly constant (about 0.4\,ms for 1\,KB and 0.75\,ms for 10\,KB). This time is spent on creating two files and two atomic renames, not on moving bytes. As a result, the per-message throughput of a 1\,KB message is only about 2.5\,MB/s. For 1\,MB messages the time grows with size and the per-message throughput reaches about 29\,MB/s. Here the server-side line handling, MIME-like parsing, spam normalisation of the whole text and the file write dominate, not the loopback transfer.
-
-With more clients, each message waits longer: at 20 clients the 1\,MB transfer time is 3.7 times higher, and p95 stays within 20\,\% of the mean. Meanwhile the aggregate throughput rises from 29 to about 150\,MB/s and flattens between 10 and 20 clients, which shows that the CPU (shared with the client threads) and the disk are saturated. For 1\,KB messages the aggregate rate stays near 3\,500 messages/s. An earlier version wrote the id counter file for every message under one global mutex; reserving ids in blocks of 64 removed most of that write and raised small-message throughput by about 9--28\,\% in a direct before/after comparison (stored in \code{results/}); the remaining limit is the two file writes per message. All numbers are application-level over loopback on one machine; they do not represent network or Internet bandwidth.
-
-\subsection{Spam evaluation}
-
-The weights and the threshold were chosen on a separate tuning set of 12 messages (all classified correctly). They were then fixed and evaluated once on 40 synthetic, hand-written messages (20 ham, 20 spam), including deliberately difficult cases.
-
-\begin{table}[H]
-\centering
-\small
-\setlength{\tabcolsep}{4pt}
-\begin{minipage}[c]{0.54\textwidth}
-\centering
-\begin{tabular}{l cc}
-\toprule
- & Predicted spam & Predicted ham \\
- & (\code{JUNK}) & (\code{INBOX}) \\
-\midrule
-Actual spam & TP = 13 & FN = 7 \\
-Actual ham  & FP = 1  & TN = 19 \\
-\bottomrule
-\end{tabular}
-\end{minipage}%
-\begin{minipage}[c]{0.44\textwidth}
-\centering
-\begin{tabular}{l r}
-\toprule
-Metric & Value \\
-\midrule
-Precision TP/(TP+FP) & 0.929 \\
-Recall TP/(TP+FN) & 0.650 \\
-Accuracy & 0.800 \\
-\bottomrule
-\end{tabular}
-\end{minipage}
-\caption{Spam filter on the 40-message evaluation set (positive class: spam, $T = 5.0$).}
-\label{tab:spam}
-\end{table}
-
-The single false positive is a congratulation e-mail with many exclamation marks (``Congratulations!!!''). The seven false negatives are spam messages without the trigger signals: advance-fee or romance text with no keywords or links, a phishing message that only mentions an attachment, and parcel and job scams with one or two links. Legitimate messages that contain words such as ``free'', ``cheap'' or ``claim'', or several links, scored below the threshold. The filter is therefore conservative: it rarely misclassifies legitimate mail but misses spam that does not use typical spam vocabulary. With 40 synthetic messages, these numbers demonstrate the method only; they do not predict real-world effectiveness.
+The spam weights were tuned on 12 messages and then tested once on 40 hand-written messages (20 spam, 20 ham): TP = 13, FN = 7, FP = 1, TN = 19, so precision is 0.929, recall 0.650 and accuracy 0.800. The false positive is a congratulation mail with many exclamation marks; the false negatives are scams without keywords or links. The filter rarely blocks real mail but misses spam that avoids typical words.
 
 \section{Remarks and Recommendations}
 
-The project delivers a working concurrent mail system that implements selected behaviours of SMTP, POP3 and IMAP. The tests support its key design decisions: line framing over a byte stream, one state machine per session, one lock per mailbox with I/O outside the lock, and an acknowledgment sent only after the data is stored. The system is intentionally simplified. TLS is available only through STARTTLS with a self-signed test certificate, so passwords are sent unencrypted unless the client upgrades or \code{require\_tls} is set. There is no SMTP authentication (\code{MAIL FROM} is not verified), no relaying or DNS, a fixed set of folders, no full IMAP UID semantics, and writes that are not \code{fsync}ed (they survive process restarts but are not guaranteed against power loss).
-
-Recommended future work:
 \begin{itemize}
-  \item A CA-signed certificate, implicit-TLS ports, SMTP AUTH and a slow password hash such as bcrypt or Argon2.
-  \item Making delivery a journaled multi-file transaction.
-  \item Streaming parsing for large messages and an event-driven I/O model (\code{kqueue} or \code{epoll}) instead of one thread per connection.
-  \item A statistical spam classifier (e.g.\ naive Bayes) trained and evaluated on a real, larger labelled corpus.
+\setlength{\itemsep}{0pt}
+\item All features of the proposal work and T1--T9 met their criteria; STARTTLS and IDLE were added on top.
+\item Sending the final 250 only after the data is stored, and locking one mailbox at a time, kept the data correct under 20 concurrent clients.
+\item Limits: only a self-signed certificate, no SMTP AUTH (\texttt{MAIL FROM} is not verified), no relay or DNS, four fixed folders and no \texttt{fsync} (data survives a restart, not a power loss).
+\item Next steps: SMTP AUTH with a slow password hash, an event-driven server (\texttt{kqueue}/\texttt{epoll}) instead of one thread per client, and a statistical spam classifier trained on a real corpus.
 \end{itemize}
 
-\begin{thebibliography}{9}
 
-\bibitem{smtp}
-J. Klensin,
-``Simple Mail Transfer Protocol,''
-RFC 5321, 2008.
-\newline
-\url{https://doi.org/10.17487/RFC5321}
-
-\bibitem{pop3}
-J. Myers and M. Rose,
-``Post Office Protocol - Version 3,''
-RFC 1939, 1996.
-\newline
-\url{https://doi.org/10.17487/RFC1939}
-
-\bibitem{imap}
-A. Melnikov and B. Leiba,
-``Internet Message Access Protocol (IMAP) - Version 4rev2,''
-RFC 9051, 2021.
-\newline
-\url{https://doi.org/10.17487/RFC9051}
-
-\bibitem{lecture_application}
-R. Samet,
-``The Application Layer,''
-BLM431 Computer Networks, Week 13,
-Istanbul Arel University, Course Lecture Notes.
-
-\bibitem{lecture_transport}
-R. Samet,
-``The Transport Layer,''
-BLM431 Computer Networks, Week 11,
-Istanbul Arel University, Course Lecture Notes.
-
-\bibitem{mime}
-N. Freed and N. Borenstein,
-``Multipurpose Internet Mail Extensions (MIME)
-Part One: Format of Internet Message Bodies,''
-RFC 2045, 1996.
-\newline
-\url{https://doi.org/10.17487/RFC2045}
-
-\bibitem{tanenbaum}
-A. S. Tanenbaum and D. J. Wetherall,
-\textit{Computer Networks},
-5th ed., Prentice Hall, 2011,
-Secs. 6.1.3--6.1.4, 6.5, and 7.2.
-
-\bibitem{starttls}
-P. Hoffman,
-``SMTP Service Extension for Secure SMTP over TLS,'' RFC 3207, 2002.
-
+\begin{thebibliography}{}
+\setlength{\itemsep}{0pt}
+\bibitem{smtp} J. Klensin, ``Simple Mail Transfer Protocol,'' RFC 5321, 2008. doi:10.17487/RFC5321
+\bibitem{pop3} J. Myers, M. Rose, ``Post Office Protocol - Version 3,'' RFC 1939, 1996. doi:10.17487/RFC1939
+\bibitem{imap} A. Melnikov, B. Leiba, ``Internet Message Access Protocol (IMAP) - Version 4rev2,'' RFC 9051, 2021. doi:10.17487/RFC9051
+\bibitem{tanenbaum} A. S. Tanenbaum, D. J. Wetherall, \emph{Computer Networks}, 5th ed., Prentice Hall, 2011.
+\bibitem{lecture_transport} R. Samet, ``The Transport Layer,'' BLM431 Computer Networks, Week 11, Istanbul Arel University, Lecture Notes.
+\bibitem{lecture_application} R. Samet, ``The Application Layer,'' BLM431 Computer Networks, Week 13, Istanbul Arel University, Lecture Notes.
+\bibitem{sha} NIST, ``Secure Hash Standard (SHS),'' FIPS PUB 180-4, 2015. doi:10.6028/NIST.FIPS.180-4
+\bibitem{mime} N. Freed, N. Borenstein, ``Multipurpose Internet Mail Extensions (MIME) Part One,'' RFC 2045, 1996. doi:10.17487/RFC2045
+\bibitem{base64} S. Josefsson, ``The Base16, Base32, and Base64 Data Encodings,'' RFC 4648, 2006. doi:10.17487/RFC4648
+\bibitem{starttls} P. Hoffman, ``SMTP Service Extension for Secure SMTP over Transport Layer Security,'' RFC 3207, 2002. doi:10.17487/RFC3207
+\bibitem{tlsimap} C. Newman, ``Using TLS with IMAP, POP3 and ACAP,'' RFC 2595, 1999. doi:10.17487/RFC2595
+\bibitem{tls13} E. Rescorla, ``The Transport Layer Security (TLS) Protocol Version 1.3,'' RFC 8446, 2018. doi:10.17487/RFC8446
+\bibitem{idle} B. Leiba, ``IMAP4 IDLE command,'' RFC 2177, 1997. doi:10.17487/RFC2177
+\bibitem{coffman} E. G. Coffman et al., ``System deadlocks,'' \emph{ACM Comput. Surv.}, 1971. doi:10.1145/356586.356588
 \end{thebibliography}
 
 \end{document}

@@ -1,0 +1,126 @@
+\documentclass[border=4pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{shapes.multipart,positioning,arrows.meta,calc}
+
+\tikzset{
+  cls/.style={rectangle split, rectangle split parts=3, draw=violet!70!black, fill=violet!6,
+    text width=5.1cm, font=\sffamily\scriptsize, inner sep=2.5pt, align=left,
+    rectangle split part align={center,left,left}},
+  new/.style={fill=teal!10, draw=teal!70!black},
+  rel/.style={draw=black!75, thin},
+  inh/.style={rel, -{Triangle[open,length=5pt,width=6pt]}},
+  comp/.style={rel, {Diamond[length=7pt,width=4pt]}-},
+  agg/.style={rel, {Diamond[open,length=7pt,width=4pt]}-},
+  use/.style={rel, -{Stealth[length=4pt]}},
+  dep/.style={rel, dashed, -{Stealth[length=4pt]}},
+  lbl/.style={font=\sffamily\tiny, inner sep=1pt, fill=white},
+}
+
+\newcommand{\umlclass}[5][]{%
+  \node[cls,#1] (#2) {\textbf{#3}\nodepart{second}#4\nodepart{third}#5};}
+
+\begin{document}
+\begin{tikzpicture}[node distance=0.55cm and 0.7cm]
+
+\umlclass{server}{MailServer}
+  {-config\_ : ServerConfig\\-listeners\_[3] : Socket\\-tls\_ : unique\_ptr<TlsContext>\\-running\_ : atomic<bool>}
+  {+start(error) : bool\\+stop() : void\\-acceptClients(protocol) : void\\-makeHandler(protocol, id) : ProtocolHandler}
+\umlclass[below=of server]{session}{ClientSession}
+  {-clientSocket\_ : int\\-handler\_ : unique\_ptr<ProtocolHandler>\\-channel\_ : unique\_ptr<TlsChannel>}
+  {+processCommands() : void\\-waitForInput(reader) : ReadStatus\\-upgradeToTls(reader) : bool}
+\umlclass[below=of session]{reader}{LineReader}
+  {-buffer\_ : string\\-tls\_ : TlsChannel*}
+  {+readLine(line) : ReadStatus\\+readExact(n, out) : ReadStatus\\+discardBuffered() : size\_t\\+useTls(channel) : void}
+\umlclass[below=of reader, new]{channel}{TlsChannel}
+  {-ssl\_ : SSL*}
+  {+accept(ctx, fd, error) : TlsChannel\\+connect(ctx, fd, host, error) : TlsChannel\\+read(buffer, size, got) : ReadStatus\\+writeAll(data) : bool}
+\umlclass[below=of channel, new]{tlsctx}{TlsContext}
+  {-ctx\_ : SSL\_CTX*}
+  {+forServer(cert, key, error) : TlsContext\\+forClient(caFile, error) : TlsContext}
+
+\umlclass[right=1.2cm of server.north east, anchor=north west]{handler}{\textmd{\textit{\guillemotleft abstract\guillemotright}}\\ProtocolHandler}
+  {\#tlsActive\_ : bool}
+  {+greeting() : string\\+handleCommand(line) : Reply\\+fatalReply(reason) : string\\+onDisconnect() : void\\+onTlsStarted() : void\\+pushFd() : int\\+pushUpdates() : string}
+\umlclass[below=0.9cm of handler]{smtp}{SMTPHandler}
+  {-state\_ : SMTPState\\-mailFrom\_ : string\\-recipients\_ : vector<string>\\-data\_ : string}
+  {+handleCommand(line) : Reply\\-submitMessage() : string\\+onTlsStarted() : void}
+\umlclass[below=of smtp]{pop3}{POP3Handler}
+  {-state\_ : State\\-entries\_ : vector<Entry>}
+  {-retrieveMessage(n) : string\\-deleteMessage(n) : string\\-quit() : Reply}
+\umlclass[below=of pop3]{imap}{IMAPHandler}
+  {-selectedFolder\_ : string\\-snapshot\_ : vector<uint64\_t>\\-watch\_ : unique\_ptr<MailboxWatch>}
+  {-fetch / store / search(tag, args) : string\\-moveMessages(tag, args) : string\\-startIdle(tag) : string\\-finishIdle(line) : Reply\\+pushUpdates() : string}
+
+\umlclass[right=1.2cm of handler.north east, anchor=north west]{context}{\textmd{\textit{\guillemotleft struct\guillemotright}}\\ServerContext}
+  {+config : ServerConfig\\+mailboxes : MailboxManager\\+accounts : AccountStore\\+spamFilter : SpamFilter\\+tls : TlsContext*}
+  {}
+\umlclass[below=of context]{accounts}{AccountStore}
+  {-accounts\_ : map<user, Secret>}
+  {+load(path, error) : bool\\+authenticate(user, password) : bool}
+\umlclass[below=of accounts]{sha}{\textmd{\textit{\guillemotleft utility\guillemotright}}\\SHA256}
+  {}
+  {+sha256Hex(data) : string\\+hashPassword(salt, password) : string}
+\umlclass[below=of sha]{spam}{SpamFilter}
+  {-config\_ : SpamConfig}
+  {+analyze(subject, body) : SpamResult\\+calculateScore(subject, body) : double\\+isSpam(subject, body) : bool}
+\umlclass[below=of spam]{parsed}{\textmd{\textit{\guillemotleft struct\guillemotright}}\\ParsedMessage}
+  {+headers : vector<pair>\\+body : string\\+attachments : vector<Attachment>}
+  {+header(name) : string}
+\umlclass[below=of parsed]{base64}{\textmd{\textit{\guillemotleft utility\guillemotright}}\\Base64}
+  {}
+  {+encodeBase64(data) : string\\+decodeBase64(text, out) : bool}
+
+\umlclass[right=1.2cm of context.north east, anchor=north west]{manager}{MailboxManager}
+  {-mailboxes\_ : map<user, Mailbox>\\-idMutex\_ : mutex\\-nextId\_, reservedUntil\_ : uint64\_t\\-watchers\_ : multimap<user, fd>}
+  {+storeMessage(meta, raw, error) : bool\\+getMessages(user, folder) : vector\\+readMessage(user, id, meta, raw) : bool\\+setRead(user, id, read) : bool\\+moveMessage(user, id, folder) : bool\\+commitDeletions(user, ids) : bool\\-allocateId(error) : uint64\_t\\-notify(user) : void}
+\umlclass[below=of manager]{mailbox}{\textmd{\textit{\guillemotleft struct\guillemotright}}\\Mailbox}
+  {+mutex : std::mutex\\+messages : map<id, MessageMeta>}
+  {}
+\umlclass[below=of mailbox]{meta}{\textmd{\textit{\guillemotleft struct\guillemotright}}\\MessageMeta}
+  {+id : uint64\_t\\+owner, folder, sender, subject : string\\+isRead : bool\\+spamScore : double\\+spamRules : string\\+attachments : vector<AttachmentMeta>}
+  {}
+\umlclass[below=of meta]{storage}{MailboxStorage}
+  {-root\_ : path}
+  {+saveRaw(user, id, raw) : bool\\+saveMeta(meta) : bool\\+loadAll(user) : vector<MessageMeta>\\+saveNextId(value) : bool}
+\umlclass[below=of storage, new]{watch}{MailboxWatch}
+  {-readFd\_ : int\\-writeFd\_ : int}
+  {+fd() : int\\+drain() : void}
+
+\coordinate (bottom) at ($(base64.south)+(0,-0.45)$);
+
+\draw[comp] (server) -- node[lbl, pos=0.3, right] {1} node[lbl, pos=0.75, right] {0..*} (session);
+\draw[use] (session) -- node[lbl, right] {reads lines} (reader);
+\draw[use] (reader) -- node[lbl, right] {0..1} (channel);
+\draw[dep] (channel) -- node[lbl, right] {uses} (tlsctx);
+\draw[comp] ($(session.west)+(0,-0.3)$) -- ++(-0.35,0) |- (channel.west);
+\draw[comp] ($(server.west)+(0,-0.3)$) -- ++(-0.7,0) |- node[lbl, pos=0.8, above] {0..1} (tlsctx.west);
+
+\draw[comp] (session.east) -- ++(0.3,0) |- node[lbl, pos=0.9, above] {1} (handler.west);
+\coordinate (inhbus) at ($(smtp.west)+(-0.3,0)$);
+\draw[inh] (imap.west) -- (imap.west -| inhbus) |- ($(handler.south)+(0,-0.45)$) -- (handler.south);
+\draw[rel] (pop3.west) -- (pop3.west -| inhbus);
+\draw[rel] (smtp.west) -- (smtp.west -| inhbus);
+
+\coordinate (ctxbus) at ($(handler.east)+(0.35,0)$);
+\draw[use] (imap.east) -- (imap.east -| ctxbus) |- ($(context.west)+(0,-0.4)$);
+\draw[rel] (pop3.east) -- (pop3.east -| ctxbus);
+\draw[rel] (smtp.east) -- (smtp.east -| ctxbus);
+\draw[dep] ($(smtp.south east)+(0,0.25)$) -- ++(0.8,0) |- node[lbl, pos=0.35, fill=white, rotate=90] {parseMessage()} (parsed.west);
+
+\draw[comp] (server.north) -- ++(0,0.4) -| node[lbl, pos=0.5, above] {shared state} (context.north);
+\draw[agg] (context) -- (accounts);
+\draw[dep] (accounts) -- node[lbl, right] {hashes passwords} (sha);
+\draw[agg] ($(context.east)+(0,-0.6)$) -- ++(0.35,0) |- (spam.east);
+\coordinate (cm) at ($(context.east)+(0,0.15)$);
+\draw[agg] (cm) -- node[lbl, above, pos=0.8] {1} (cm -| manager.west);
+\draw[dep] (parsed) -- (base64);
+
+\draw[comp] (manager) -- node[lbl, right] {1 per user} (mailbox);
+\draw[agg] (mailbox) -- node[lbl, right] {0..*} (meta);
+\draw[dep] (storage) -- node[lbl, right] {.eml + .meta} (meta);
+\draw[comp] ($(manager.east)+(0,0.3)$) -- ++(0.35,0) |- node[lbl, pos=0.75, above] {1} (storage.east);
+\draw[comp] ($(manager.east)+(0,-0.3)$) -- ++(0.7,0) |- node[lbl, pos=0.75, above] {0..*} (watch.east);
+\draw[comp] (imap.south) -- (imap.south |- bottom) -- node[lbl, pos=0.5, above] {0..1, IDLE} ($(watch.west |- bottom)+(-0.35,0)$) |- (watch.west);
+
+\end{tikzpicture}
+\end{document}
